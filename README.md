@@ -79,5 +79,6 @@ npx serve .
 ## 致谢与声明
 
 - 原作者 **stiffmeds**（Obeliskial Content / secretsisters_code）
+- 站点图标 `favicon.ico` / `icon.png` 取自游戏 `AcrossTheObelisk.exe` 内嵌的官方图标（256×256，生成 16–256 多尺寸 ICO）
 - 游戏《Across the Obelisk》由 Dreamsite Games 开发，卡图、音效等素材版权归其所有
 - 本项目仅用于玩家自制 mod 的内容创作，请勿用于商业用途
