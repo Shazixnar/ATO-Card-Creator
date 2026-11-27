@@ -14685,21 +14685,38 @@ async function startUp() {
     if (localStorage.getItem("settings_side_menu_absolute") == "false") { $("#check_side_menu_absolute").prop("checked", false) };
     resizeWindow();
 
-    for (var a = 0; a < defaultCustomSprites.length; a++) {
-        const response = await fetch('AtO_images/card/custom/' + defaultCustomSprites[a] + '.png');
-        if (response.ok) {
+    // 这 110 张 Secret Sisters 卡图原本是逐个 await 串行拉取。托管到 GitHub Pages 后
+    // 单张要走一次 CDN 往返（约 300~500ms），串行下来首屏会卡 60 秒以上，看起来像
+    // 死在了 "Loading card & item creator..."。改成每批 12 个并发请求，再按原顺序
+    // 渲染，DOM 顺序和点击逻辑都不变，最坏耗时约等于最慢的一批。
+    var spritePrefetch = [];
+    for (var p = 0; p < defaultCustomSprites.length; p += 12) {
+        spritePrefetch = spritePrefetch.concat(await Promise.all(
+            defaultCustomSprites.slice(p, p + 12).map(function (spriteName) {
+                return fetch('AtO_images/card/custom/' + spriteName + '.png').then(function (response) {
+                    if (!response.ok) return { name: spriteName, blob: null, status: response.status };
+                    return response.blob().then(function (blob) { return { name: spriteName, blob: blob }; });
+                }).catch(function (e) {
+                    return { name: spriteName, blob: null, error: String(e) };
+                });
+            })
+        ));
+    };
+    for (var a = 0; a < spritePrefetch.length; a++) {
+        var prefetched = spritePrefetch[a];
+        if (prefetched.blob) {
             // create object URL
-            customSpriteObjURLs[defaultCustomSprites[a]] = URL.createObjectURL(await response.blob());
-            $("#secret_sprite_container").append(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[defaultCustomSprites[a]] + `" custom-sprite-id="` + defaultCustomSprites[a] + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + defaultCustomSprites[a] + `.png" aria-label="` + defaultCustomSprites[a] + `"/></div>`);
-            const tooltip = bootstrap.Tooltip.getOrCreateInstance('[custom-sprite-id="' + defaultCustomSprites[a] + '"]');
-            $('[custom-sprite-id="' + defaultCustomSprites[a] + '"]').on('click', function () {
+            customSpriteObjURLs[prefetched.name] = URL.createObjectURL(prefetched.blob);
+            $("#secret_sprite_container").append(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[prefetched.name] + `" custom-sprite-id="` + prefetched.name + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + prefetched.name + `.png" aria-label="` + prefetched.name + `"/></div>`);
+            bootstrap.Tooltip.getOrCreateInstance('[custom-sprite-id="' + prefetched.name + '"]');
+            $('[custom-sprite-id="' + prefetched.name + '"]').on('click', function () {
                 $("#text_sprite").val($(this).attr("custom-sprite-id"));
                 if (typeof window.atoSpritePickerSync === "function") window.atoSpritePickerSync();
                 bootstrap.Modal.getOrCreateInstance("#modal_sprite_library").hide();
                 updateDisplay();
             });
         } else {
-            console.log("Unable to retrieve secret sisters custom card sprite: " + defaultCustomSprites[a] + "! Error: " + response.status);
+            console.log("Unable to retrieve secret sisters custom card sprite: " + prefetched.name + "! Error: " + (prefetched.status || prefetched.error));
         };
     };
 
