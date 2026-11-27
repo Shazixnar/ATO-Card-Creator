@@ -1,0 +1,892 @@
+/* AtO Custom 中文语言层 — 由 revive 项目生成 */
+(function () {
+  'use strict';
+  const DICT = {
+  "loading...": "加载中……",
+  "Across the Obelisk": "横跨方略",
+  "Custom Content Creator:": "自定义内容编辑器：",
+  "Cards & Items": "卡牌与物品",
+  "New Card": "新建卡牌",
+  "Already exists!": "已存在！",
+  "Blank Card": "空白卡牌",
+  "Vanilla Template": "原版卡牌模板",
+  "Custom Template": "自定义模板",
+  "JSON Entry": "粘贴 JSON",
+  "Invalid JSON!": "JSON 无效！",
+  "Make Copy": "创建副本",
+  "Overwrite": "覆盖",
+  "Create": "创建",
+  "Sprite Library": "卡图库",
+  "Secret Sisters": "Secret Sisters",
+  "Personal": "个人",
+  "Help": "帮助",
+  "UPDATED FOR SANDS OF ULMININ (pog)": "已更新至《乌尔米宁之沙》(pog)",
+  "Custom card/item creator for use with": "自定义卡牌/物品编辑器，配合",
+  "Obeliskial Options": "Obeliskial Options 使用",
+  "Please ping @stiffmeds in the": "遇到问题、有疑问或需要协助制作内容，请在",
+  "AtO Discord": "AtO Discord",
+  "if you find any issues, have any questions, or would like assistance in creating content.": "中 @stiffmeds。",
+  "More features and custom content types coming": "更多功能和自定义内容类型即将推出",
+  "Soon": "敬请期待",
+  "The Basics": "基础教程",
+  "Install": "安装",
+  "Obeliskial Content": "Obeliskial Content",
+  "The easiest way to use the custom content creator is to": "最简单的用法是",
+  "add a new card": "新建一张卡牌",
+  "and use a vanilla card as the template.": "并以一张原版卡牌为模板。",
+  "When you are happy with your card (and its upgrades, which can be viewed from the": "对卡牌（及其升级版，可在",
+  "card list": "卡牌列表",
+  "download it": "中查看）满意后，点击下载，",
+  "and extract it to": "然后解压到",
+  "Across the Obelisk\\BepInEx\\config\\TESTING\\": "Across the Obelisk\\BepInEx\\config\\TESTING\\",
+  "Multiplayer": "多人游戏",
+  "You": "你",
+  "probably": "很可能",
+  "need to all have the exact same custom content. For now, I recommend zipping your entire \"Obeliskial_importing\" folder and sharing that :).": "们需要拥有完全相同的自定义内容。目前建议把整个 \"Obeliskial_importing\" 文件夹打包分享给队友 :)。",
+  "Missing Features": "尚未实现的功能",
+  "pls!!": "求实现！！",
+  "Full review of ? text (and ideally adding to all?)": "全面审查 ? 文本（最好能加到所有地方？）",
+  "Examples for help modal.": "帮助弹窗里加示例。",
+  "Integrate special values into aura/curse/damage/healing sections.": "把特殊值整合进光环/诅咒、伤害、治疗分区。",
+  "Class changes don't appear to respect lock?": "修改职业时似乎不遵守锁定？",
+  "\"Easy card creator\": datalist with \"deal damage\", \"apply auracurse\", etc for easy card creation? ideal.": "“简易制卡”：用带“造成伤害”“施加光环诅咒”等选项的 datalist 快速建卡？理想。",
+  "ideally": "理想情况下",
+  "Check whether \"Transform\" text should only be if dispels too? I feel like it should be.": "检查“转化”文本是否只应在同时驱散时显示？我觉得应该是。",
+  "Some error handling for invalid file upload?": "给无效文件上传加一点错误处理？",
+  "Add links on the card directing to correct accordion?": "在卡牌上加跳转到对应折叠面板的链接？",
+  "Put a warning on id if already exists in vanilla?": "ID 与原版重复时给出警告？",
+  "Commit an actual 15 minutes to weeding out more invalid card combinations, like ondraw/anyone/anywhere.": "花 15 分钟认真清理更多无效卡牌组合，比如抽牌时/任意人/任意地点。",
+  "Fit (boxfit?) card names in card list.": "卡牌列表里的卡名自适应（boxfit？）。",
+  "Add a datalist for discover card IDs.": "给“发现卡牌”的 ID 加 datalist。",
+  "Hover-card for AddCardList.": "AddCardList 加悬停卡面预览。",
+  "Hide \"per energy used\" for [all except CastCard?].": "除 CastCard 外隐藏“每消耗 1 点能量”？",
+  "When creating upgrades, check if card.UpgradesTo1/2/Rare exist in customCards [and... delete?].": "创建升级版时检查 UpgradesTo1/2/Rare 是否存在于自定义卡牌中［以及……删除？］。",
+  "maybe later": "也许以后",
+  "Missing Card Class: Pet.": "缺少卡牌职业：宠物。",
+  "Add missing effects to the game: GoldGainQuantity, ShardGainQuantity.": "给游戏补上缺失的效果：GoldGainQuantity、ShardGainQuantity。",
+  "Better description text spacing (e.g. Requires aligned top).": "改进描述文字间距（例如 Require 顶对齐）。",
+  "Dropper button for upgradea/b/rare (click on this then on card list item to assign?)": "升级 A/B/稀有 的拖放按钮（先点它再点卡牌列表项来指定？）",
+  "Multiple card upload previews.": "多张卡牌上传预览。",
+  "Move cards into IndexedDB.": "把卡牌移入 IndexedDB。",
+  "A less accordion-based UI :).": "少一点折叠面板的界面 :)。",
+  "Preview sounds and effects.": "预览音效和特效。",
+  "Custom sounds and effects.": "自定义音效和特效。",
+  "Summon NPC: I think this will be very difficult to implement on the hero side, so don’t hold your breath!": "召唤 NPC：英雄侧实现起来应该很难，别抱太大期望！",
+  "Jump: hide +50% for damaging/healing cards, hide +0% (and the select element?) for non-damaging/healing?": "跳跃：伤害/治疗牌隐藏 +50%，非伤害/治疗牌隐藏 +0%（以及下拉框？）",
+  "Let me know if you think anything else is missing!": "如果你觉得还缺什么，欢迎告诉我！",
+  "Known Issues": "已知问题",
+  "Description sometimes drifts off the bottom of the card. Just reload the card (e.g. by changing to another and back) and it": "描述有时会跑到卡面下方。重新载入卡牌（比如切到另一张再切回来）",
+  "may": "通常",
+  "fix itself :D": "就能修复 :D",
+  "Description spacing is also a little funny. Low prior to fix, though.": "描述间距也有点奇怪，不过优先级较低。",
+  "Jump cards dealing no damage still show (+0%)": "不造成伤害的跳跃牌仍显示 (+0%)",
+  "X Splash cards (from blobs) use the wrong description text? idk how u messed this up": "X 溅射牌（来自史莱姆）用了错误的描述文本？不知道你怎么搞错的",
+  "Card does not work: Red Storm": "卡牌无效：Red Storm",
+  "Sharing Is Caring shows \"Purge your block\" - probs shouldn't??": "Sharing Is Caring 显示“净化你的格挡”——应该不该？",
+  "Surprise Gift Box, Void Memory, Broken Item have no description text": "Surprise Gift Box、Void Memory、Broken Item 没有描述文本",
+  "Can't add Location sprite for items (but given they're all automatically unlocked, this is probs unnecessary)": "物品无法添加地点贴图（不过它们都是自动解锁的，应该也不需要）",
+  "Settings": "设置",
+  "Side Menu Hover": "侧边菜单悬停",
+  "Show Advanced Properties": "显示高级属性",
+  "Clear ALL data": "清除全部数据",
+  "feel free to suggest more?": "欢迎继续提建议？",
+  "preferred auto-upgrade order? o:": "偏好的自动升级顺序？o:",
+  "Loading card & item creator...": "正在加载卡牌与物品编辑器……",
+  "General Info": "基本信息",
+  "Name": "名称",
+  "ID": "ID",
+  "Sprite": "卡图",
+  ".png": ".png",
+  "Class / Item Slot": "职业 / 物品槽位",
+  "Upgraded?": "已升级？",
+  "Upgrades": "升级",
+  "Base Card": "基础卡牌",
+  "Upgrades to A": "升级为 A",
+  "Upgrades to B": "升级为 B",
+  "Upgrades to Corrupted": "升级为腐化",
+  "Rarity": "稀有度",
+  "No": "否",
+  "On draw": "抽到时",
+  "On end turn": "回合结束时",
+  "Auto-play": "自动打出",
+  "Types": "类型",
+  "Add/Remove Type…": "添加/移除类型…",
+  "None": "无",
+  "Requires...": "需要……",
+  "Resources": "资源",
+  "Gold": "金币",
+  "Shards": "碎片",
+  "Innate": "固有",
+  "Vanish": "消耗",
+  "Cursed": "诅咒",
+  "Energy & Target": "能量与目标",
+  "Energy": "能量",
+  "Cost": "费用",
+  "Recharge": "充能",
+  "Anyone": "任意角色",
+  "Self": "自身",
+  "Any Hero": "任意英雄",
+  "Other Hero": "其他英雄",
+  "Any Monster": "任意怪物",
+  "All Heroes": "全体英雄",
+  "All Monsters": "全体怪物",
+  "Global": "全局",
+  "Target Type": "目标类型",
+  "Target Position": "目标位置",
+  "Repeat": "重复",
+  "No Repeat": "不重复",
+  "Overcharge": "过载",
+  "Repeat X": "重复 X 次",
+  "Repeat Up To X": "最多重复 X 次",
+  "How many times?": "多少次？",
+  "% increase per jump": "每次跳跃提升 %",
+  "Same": "相同",
+  "Random": "随机",
+  "Repeat Target": "重复目标",
+  "Overcharge (per energy)": "过载（每点能量）",
+  "Aura/Curse 1": "光环/诅咒 1",
+  "Aura/Curse 2": "光环/诅咒 2",
+  "Damage": "伤害",
+  "Healing": "治疗",
+  "Passive Stats & Effects": "被动属性与效果",
+  "Max HP": "最大生命",
+  "Amount": "数值",
+  "Speed": "速度",
+  "Energy per Turn": "每回合能量",
+  "Damage Resistances": "伤害抗性",
+  "Type 1": "类型 1",
+  "Percent": "百分比",
+  "Type 2": "类型 2",
+  "Type 3": "类型 3",
+  "Flat Damage Bonus": "固定伤害加成",
+  "Percent Damage Bonus": "百分比伤害加成",
+  "Convert Damage To...": "转化伤害为……",
+  "Type": "类型",
+  "Bonus Healing Done": "治疗加成",
+  "Flat": "固定值",
+  "Bonus Healing Received": "受到治疗加成",
+  "Bonus Charges": "额外层数",
+  "Immunities": "免疫",
+  "+Max Charges": "+最大层数",
+  "+%Healing/Resistances Per Charge": "每层 +% 治疗/抗性",
+  "Special Effect": "特殊效果",
+  "Aura/Curse": "光环/诅咒",
+  "Max Charges": "最大层数",
+  "+% Resistances": "+% 抗性",
+  "+% Healing Received": "+% 受到治疗",
+  "Shop Discount": "商店折扣",
+  "Gold/Shards Retained": "保留金币/碎片",
+  "100% Success Single Character Event Rolls": "单人事件判定 100% 成功",
+  "Trigger Conditions": "触发条件",
+  "Target": "目标",
+  "Activation": "激活时机",
+  "Amount to Trigger": "触发数值",
+  "Any": "任意",
+  "Card Type": "卡牌类型",
+  "Below X% HP": "生命低于 X%",
+  "Every Round": "每回合",
+  "Every X Rounds": "每 X 回合",
+  "On Round X": "在第 X 回合",
+  "Frequency": "频率",
+  "Every...": "每……",
+  "Max Times Per Combat": "每次战斗最多次数",
+  "Max Times Per Turn": "每回合最多次数",
+  "Destroy": "销毁",
+  "Never": "从不",
+  "After X Uses": "使用 X 次后",
+  "Start of Hero Turn": "英雄回合开始",
+  "End of Hero Turn": "英雄回合结束",
+  "Condition": "条件",
+  "How many uses?": "使用多少次？",
+  "When Triggered...": "触发时……",
+  "Card Cost Reduction": "卡牌费用降低",
+  "Cards to Reduce": "要降低费用的牌",
+  "Cost Reduction": "费用降低",
+  "Highest Cost": "最高费用",
+  "Permanently": "永久",
+  "Only if cost ≥": "仅当费用 ≥",
+  "Gain Energy": "获得能量",
+  "Draw": "抽牌",
+  "per energy used": "每消耗 1 点能量",
+  "Discover": "发现",
+  "By Type": "按类型",
+  "Duplicate Played Card": "复制打出的牌",
+  "From List": "从列表",
+  "Discover What?": "发现什么？",
+  "Cards": "卡牌",
+  "Add/Remove Card…": "添加/移除卡牌…",
+  "Add to Hand": "加入手牌",
+  "Add to Deck": "加入牌库",
+  "Cast": "施放",
+  "Action": "动作",
+  "No Change": "不改动",
+  "Cost 0": "费用变为 0",
+  "Cost 0 this turn": "本回合费用变为 0",
+  "Reduce by 1": "费用 -1",
+  "Reduce by 1 this turn": "本回合费用 -1",
+  "Reduce by 2": "费用 -2",
+  "Reduce by 2 this turn": "本回合费用 -2",
+  "Reduce by 3": "费用 -3",
+  "Reduce by 3 this turn": "本回合费用 -3",
+  "Reduce by 4": "费用 -4",
+  "Reduce by 4 this turn": "本回合费用 -4",
+  "Reduce by 5": "费用 -5",
+  "Reduce by 5 this turn": "本回合费用 -5",
+  "Reduce by 6": "费用 -6",
+  "Reduce by 6 this turn": "本回合费用 -6",
+  "Reduce by 7": "费用 -7",
+  "Reduce by 7 this turn": "本回合费用 -7",
+  "Reduce by 8": "费用 -8",
+  "Reduce by 8 this turn": "本回合费用 -8",
+  "Reduce by 9": "费用 -9",
+  "Reduce by 9 this turn": "本回合费用 -9",
+  "Damage Target": "伤害目标",
+  "Heal Target": "治疗目标",
+  "Heal Self": "治疗自身",
+  "Apply Aura/Curse 1 to...": "施加光环/诅咒 1 给……",
+  "Apply Aura/Curse 2 to...": "施加光环/诅咒 2 给……",
+  "Apply Aura/Curse 3 to...": "施加光环/诅咒 3 给……",
+  "Dispel": "驱散",
+  "Chance": "概率",
+  "Draw, Look, Discard & Discover": "抽牌、查看、弃牌与发现",
+  "Draw Cards": "抽牌",
+  "Look": "查看",
+  "Discard": "弃牌",
+  "Discard Cards": "弃置卡牌",
+  "Discard Pile": "弃牌堆",
+  "Top of Deck": "牌库顶",
+  "Place": "放置",
+  "Discover Cards": "发现卡牌",
+  "Choose": "选择",
+  "What?": "什么？",
+  "From Where?": "从哪里？",
+  "To Where?": "到哪里？",
+  "Damage & Healing": "伤害与治疗",
+  "Damage 1": "伤害 1",
+  "Sides": "额外目标",
+  "Ignore Block": "无视格挡",
+  "Damage 2": "伤害 2",
+  "Vampirism": "吸血",
+  "Percentage": "百分比",
+  "Self Health Loss": "自身生命损失",
+  "Auras & Curses": "光环与诅咒",
+  "Apply Aura 1 to…": "施加光环 1 给……",
+  "Apply Curse 1 to…": "施加诅咒 1 给……",
+  "Apply Aura 2 to…": "施加光环 2 给……",
+  "Apply Curse 2 to…": "施加诅咒 2 给……",
+  "Apply Aura 3 to…": "施加光环 3 给……",
+  "Apply Curse 3 to…": "施加诅咒 3 给……",
+  "Dispel from Target": "从目标驱散",
+  "Auras": "光环",
+  "Curses": "诅咒",
+  "Dispel from…": "从……驱散",
+  "Increase Target’s": "提升目标的",
+  "Reduce Target’s": "降低目标的",
+  "Transfer": "转移",
+  "Steal": "偷取",
+  "Audiovisual Effects": "视听效果",
+  "SoundPreAction": "前置音效",
+  "SoundPreActionFemale": "前置音效（女声）",
+  "Sound": "音效",
+  "EffectPreAction": "前置特效",
+  "EffectCaster": "施法者特效",
+  "EffectCasterRepeat": "施法者重复特效",
+  "EffectCastCenter": "施法中心特效",
+  "EffectTarget": "目标特效",
+  "EffectItemOwner": "物品持有者特效",
+  "EffectTrail": "轨迹特效",
+  "EffectTrailAngle": "轨迹角度",
+  "Repeat Trail": "重复轨迹",
+  "X Equals": "X 等于",
+  "Look, this section sucks ass. It is temporary, and will be integrated above... Soon™": "这一段很难用，是临时的，之后会整合到上面…… Soon™",
+  "...If I ever work out how the fuck SpecialValue2 interacts with cards :‘D": "……等哪天我搞明白 SpecialValue2 到底怎么和卡牌交互再说 :‘D",
+  "Special Value 1": "特殊值 1",
+  "Special Value": "特殊值",
+  "Modifier": "修正值",
+  "Aura": "光环",
+  "Aura 2": "光环 2",
+  "Aura 3": "光环 3",
+  "Curse": "诅咒",
+  "Curse 2": "诅咒 2",
+  "Curse 3": "诅咒 3",
+  "Heal": "治疗",
+  "Health Loss": "生命损失",
+  "Special Value 2": "特殊值 2",
+  "Special Value Global": "全局特殊值",
+  "Draw Card": "抽牌",
+  "Energy Recharge": "能量充能",
+  "Advanced": "高级",
+  "These are dangerous for you to touch, and should be ignored by most users. Explanations to come :D Check the": "这些属性改动有风险，大多数用户可以忽略。说明以后再补 :D 请参考",
+  "CardData tab": "CardData 标签页",
+  "of the": "中的",
+  "DataText Reference": "DataText 参考表",
+  "to see how these properties are used for vanilla cards.": "了解这些属性在原版卡牌中的用法。",
+  "SummonAura": "召唤光环",
+  "SummonAura2": "召唤光环 2",
+  "SummonAura3": "召唤光环 3",
+  "SummonAuraCharges": "召唤光环层数",
+  "SummonAuraCharges2": "召唤光环层数 2",
+  "SummonAuraCharges3": "召唤光环层数 3",
+  "SummonUnit": "召唤单位",
+  "SummonUnitNum": "召唤单位数量",
+  "EffectPostCastDelay": "施放后特效延迟",
+  "EffectPostTargetDelay": "目标特效延迟",
+  "EffectRepeatDelay": "重复特效延迟",
+  "EffectTrailSpeed": "轨迹速度",
+  "Pet Model": "宠物模型",
+  "Pet Offset": "宠物偏移",
+  "Pet Size": "宠物大小",
+  "Pull Target": "拉拽目标",
+  "Push Target": "推开目标",
+  "Card Number": "卡牌编号",
+  "Description": "描述",
+  "Description ID": "描述 ID",
+  "Energy Cost For Show": "显示用能量费用",
+  "Energy Reduction Permanent": "永久能量减免",
+  "Energy Reduction Temporal": "临时能量减免",
+  "Exhaust Counter": "耗尽计数",
+  "Fluff": "修饰文本",
+  "Fluff Percent": "修饰文本百分比",
+  "Max In Deck": "牌库中最大数量",
+  "SKU (DLC)": "SKU（DLC）",
+  "Is Pet Attack": "是否为宠物攻击",
+  "Is Pet Cast": "是否为宠物施法",
+  "Lazy": "延迟加载",
+  "Modified By Trait": "被天赋修改",
+  "Move To Center": "移至中央",
+  "Pet Front": "宠物在前",
+  "Pet Invert": "宠物翻转",
+  "Playable": "可打出",
+  "Show In Tome": "在图鉴中显示",
+  "Starter": "起始牌",
+  "Visible": "可见",
+  "Corrupted": "腐化",
+  "End Turn": "结束回合",
+  "Energy Reduction To Zero Permanent": "永久降至 0 费用",
+  "Energy Reduction To Zero Temporal": "临时降至 0 费用",
+  "Flip Sprite": "翻转卡图",
+  "Kill Pet": "杀死宠物",
+  "Only In Weekly": "仅在每周挑战中",
+  "Self Kill (hidden) (seconds)": "自毁（隐藏）（秒）",
+  "Drop Only (does not appear in shop)": "仅掉落（不出现在商店）",
+  "QuestItem": "任务物品",
+  "OnlyAddItemToNPCs": "仅添加给 NPC",
+  "EffectCasterDelay": "施法者特效延迟",
+  "EffectTargetDelay": "目标特效延迟",
+  "Close": "关闭",
+  "File Upload": "文件上传",
+  "clear JSON input": "清空 JSON 输入",
+  "Paste JSON here...": "在此粘贴 JSON……",
+  "control for uploading sprites": "上传卡图的控件",
+  "upload sprite": "上传卡图",
+  "Lock the card with its upgrades, so that changing this value will change it for all of them.": "将卡牌与其升级版锁定，修改此值会同步修改所有升级版。",
+  "Warrior/Mage/Healer/Scout can be crafted in the forge by the respective class; items can be found in shops. Boon/Injury/Special/ Enchantment can only be added by other cards or items.": "战士/法师/治疗者/斥候可由对应职业在锻造台制作；物品可在商店找到。祝福/伤病/特殊/附魔只能由其他卡牌或物品添加。",
+  "Doesn't appear to actually function ingame :(.": "看起来在游戏里实际不起作用 :(。",
+  "Recharge: energy gain when card is played.": "充能：打出卡牌时获得的能量。",
+  "AtO only shows descriptions for once per combat, but there's code suggesting this works with other values. Untested.": "游戏只为“每场战斗一次”显示描述，但代码显示其他值也可能有效，未测试。",
+  "AtO only shows descriptions for 1-3 times per turn, but there's code suggesting this works with other values. Untested.": "游戏只为“每回合 1-3 次”显示描述，但代码显示其他值也可能有效，未测试。",
+  "Reduces card cost after initial draw at start of turn.": "回合开始初次抽牌后降低卡牌费用。",
+  "Discard takes priority over vanish if you set both (I think?). Set discard to -1 to allow user to discard any number of seen cards.": "同时设置时弃牌优先于消耗（大概？）。将弃牌设为 -1 可让玩家弃掉任意数量的已见牌。",
+  "I have no idea what will happen if you select 'None' or 'All' as the damage type.": "我不知道把伤害类型选成 None 或 All 会发生什么。",
+  "Percentage of damage done that user will heal for.": "按造成伤害的百分比回血。",
+  "Ignores block.": "无视格挡。",
+  "Removes this number of auras/curses, starting from the top left. Set to -1 to remove all.": "从左上角开始移除对应数量的光环/诅咒，设为 -1 可全部移除。",
+  "Percentage increase, same as Yogger’s meat.": "百分比提升，和 Yogger 的肉一样。",
+  "Percentage decrease, same as Yogger’s meat.": "百分比降低，和 Yogger 的肉一样。",
+  "Repeat the visual effect on the caster?": "在施法者身上重复播放特效？",
+  "Maybe puts the visual effect in the middle? But not sure. Holy Nova and Ball Lightning use this.": "也许把特效放在中间？不确定。圣光新星和闪电球用了这个。",
+  "Side Menu": "侧边菜单",
+  "Preview": "预览",
+  "Preview sound": "试听音效",
+  "Play full sound": "试听整段音效",
+  "Preview effect": "预览特效",
+  "Effect preview": "特效预览",
+  "Choose an effect to preview": "选择一个特效即可即时预览",
+  "No preview for this effect": "该特效暂无可用预览资源",
+  "approximate preview": "近似预览",
+  "static frame": "静态帧",
+  "Stop": "停止",
+  "Card List": "卡牌列表",
+  "Error reading file: ": "读取文件出错：",
+  "sprite with this name already exists. do you want to overwrite?": "同名卡图已存在，是否覆盖？",
+  "Are you sure?": "确定吗？",
+  "Create Upgrades: are you sure?": "创建升级版：确定吗？",
+  "CARD: ": "卡牌：",
+  "Unable to retrieve vanilla card sprite: ": "无法获取原版卡牌卡图：",
+  "! Error: ": "！错误：",
+  "Curse Spell": "诅咒法术",
+  "Friend (not self)": "队友（不含自己）",
+  "Aura Curse Yours": "你身上的光环/诅咒",
+  "Aura Curse Target": "目标身上的光环/诅咒",
+  "Your Speed": "你的速度",
+  "Your Missing Health": "你缺失的生命",
+  "Cards Discarded By This": "由此弃置的卡牌",
+  "Cards Vanished By This": "由此消耗的卡牌",
+  "Cast Card": "施放卡牌",
+  "After Casting Card": "施放卡牌后",
+  "When Hand Emptied": "手牌清空时",
+  "Applies Aura/Curse...": "施加光环/诅咒……",
+  "Blood For Blood": "以血还血",
+  "Book of the Dead": "亡者之书",
+  "Child of the Storm": "风暴之子",
+  "Command and Conquer": "指挥征服",
+  "Cull the Weak": "屠宰弱者",
+  "Curse of Agony": "痛苦诅咒",
+  "Curse of Decay": "腐朽诅咒",
+  "Curse of Elements": "元素诅咒",
+  "Curse of Exhaustion": "力竭诅咒",
+  "Curse of Fragility": "脆弱诅咒",
+  "Curse of Madness": "疯狂诅咒",
+  "Curse of Shadows": "暗影诅咒",
+  "Curse of Torment": "折磨诅咒",
+  "Curse of Vulnerability": "易伤诅咒",
+  "Curse of Weakness": "虚弱诅咒",
+  "Cursed Card": "诅咒卡牌",
+  "Dinner is Ready!": "晚餐准备好了！",
+  "Energy Shield": "能量护盾",
+  "Fan the Flames": "煽风点火",
+  "Feed The Rich": "劫富",
+  "Fists of the Damned": "被诅咒者的铁拳",
+  "Flaming Aura": "烈焰光环",
+  "Give To The Poor": "济贫",
+  "Gold and Shards": "金币与碎片",
+  "Hide and Seek": "捉迷藏",
+  "Hit and Run": "打带跑",
+  "Let the Feast Begin!": "盛宴开始！",
+  "Mark the Prey": "标记猎物",
+  "Praise the Sun": "赞美太阳",
+  "Protect from Evil": "辟邪",
+  "Purge the Weak": "净化弱者",
+  "Purge the Wicked": "净化邪恶",
+  "Save It For Later": "留到以后",
+  "Sea Curse": "海洋诅咒",
+  "Sharing Is Caring": "分享即关怀",
+  "Silencing Aura": "沉默光环",
+  "Slice and Dice!": "碎尸万段！",
+  "The Anvil": "铁砧",
+  "The Chosen One": "天选之子",
+  "The Dark One": "黑暗之人",
+  "The Defiler": "亵渎者",
+  "The Encyclopedia": "百科全书",
+  "The Hunt": "狩猎",
+  "The Juggernaut": "主宰",
+  "The One": "唯一",
+  "The Polluter": "污染者",
+  "The Porcupine": "豪猪",
+  "The Proficient": "熟练者",
+  "The Wall": "壁垒",
+  "The Wolfslayer": "屠狼者",
+  "Undying Will": "不屈意志",
+  "Winter Is Coming": "凛冬将至",
+  "All damage": "全部伤害",
+  "damage": "伤害",
+  "When you die, retain an additional": "死亡时额外保留",
+  "gold and shards": "金币与碎片",
+  "on monsters have": "怪物身上的",
+  "on heroes have": "英雄身上的",
+  "all resist and": "全部抗性与",
+  "Transform damage to": "转化伤害为",
+  "[Damage with hit]": "[命中时伤害]",
+  "[When hit]": "[受击时]",
+  "[When you block]": "[格挡时]",
+  "[When you heal a hero]": "[治疗英雄时]",
+  "[When healed]": "[被治疗时]",
+  "[When evaded]": "[闪避时]",
+  "Card": "卡牌",
+  "Card + Upgrades": "卡牌及升级版",
+  "All Cards": "全部卡牌",
+  "Download": "下载",
+  "Delete": "删除",
+  "Back": "后排",
+  "Yes": "是",
+  "Anywhere": "任意位置",
+  "Info": "信息",
+  "Characters": "角色",
+  "Content": "内容",
+  "Language": "语言",
+  "Chinese interface": "中文界面",
+  "Changes take effect immediately": "切换后立即生效",
+  "Automatically creates upgrades based on current card. Very basic.": "根据当前卡牌自动创建升级版（功能很基础）。",
+  "Delete: yes or no?": "删除：确定吗？",
+  "Delete all: yes or no?": "全部删除：确定吗？",
+  "Deal": "造成",
+  "HP": "生命",
+  "Upgrades": "升级",
+  "and extract it to": "然后解压到",
+  "add a new card": "新建一张卡牌",
+  "all resist and": "全部抗性与",
+  "card list": "卡牌列表",
+  "download it": "点击下载，",
+  "extra discount": "额外折扣",
+  "gold and shards": "金币与碎片",
+  "healing received per charge": "每层受到治疗",
+  "of your HP": "你的生命",
+  "When you die, retain an additional": "死亡时额外保留",
+  "The easiest way to use the custom content creator is to": "最简单的用法是",
+  "When you are happy with your card (and its upgrades, which can be viewed from the": "对卡牌（及其升级版，可在",
+  "All damage": "全部伤害",
+  "All heroes recover": "全体英雄恢复",
+  "All resistances": "全部抗性",
+  "lowest HP hero recovers": "生命最低的英雄恢复",
+  "lowest HP monster recovers": "生命最低的怪物恢复",
+  "recover": "恢复",
+  "resurrect with": "复活并恢复",
+  "When you play a": "当你打出一张",
+  "You lose": "你失去",
+  "Lasts 1 use": "持续 1 次使用",
+  "Lasts one turn": "持续 1 回合",
+  "Once per combat": "每场战斗一次",
+  "Twice per combat": "每场战斗两次",
+  "Thrice per combat": "每场战斗三次",
+  "1 time/turn": "每回合 1 次",
+  "Combat end": "战斗结束时",
+  "Combat start": "战斗开始时",
+  "Every turn": "每个回合",
+  "First turn": "首回合",
+  "OC": "过载",
+  "When you evade": "闪避时",
+  "Jump (+X%)": "跳跃（+X%）",
+  "Ignore block": "无视格挡",
+  "Self heal": "自身治疗",
+  "Heal sides": "治疗侧边目标",
+  "Purge": "净化",
+  "Purge all": "净化全部",
+  "Dispel all": "驱散全部",
+  "Discard any of them": "可弃掉其中任意数量",
+  "Max. charges": "最大层数",
+  "Chain": "连锁",
+  "Front": "前排",
+  "Middle": "中排",
+  "Lose": "失去",
+  "Escapes": "逃脱",
+  "Immortal": "不朽",
+  "Elemental Proliferation": "元素扩散",
+  "Double target": "双倍目标",
+  "Triple target": "三倍目标",
+  "Double your": "使你的数值翻倍",
+  "Triple your": "使你的数值变为三倍",
+  "Kill hero's pet (": "杀死英雄的宠物（",
+  "100% success in single character event rolls": "单人事件判定 100% 成功",
+  "(no name)": "（未命名）",
+  // 卡面目标/类型标签（由 Enums.CardTypeFull / CardTargetPosition 拼出，整段匹配）
+  "Hero": "英雄", "Unit": "单位", "Other Monster": "其他怪物",
+  "Front Hero": "前排英雄", "Front Monster": "前排怪物", "Front Unit": "前排单位",
+  "Middle Hero": "中排英雄", "Middle Monster": "中排怪物", "Middle Unit": "中排单位",
+  "Back Hero": "后排英雄", "Back Monster": "后排怪物", "Back Unit": "后排单位",
+  "Flask": "药瓶", "Echo Spell": "回响法术", "Buff": "增益", "Debuff": "减益",
+  "Select sprite...": "选择卡图……",
+  "No card found": "没有匹配的卡牌",
+  "Search": "搜索"
+};
+  if (window.ATO_CUSTOM_EXTRA_DICT) Object.assign(DICT, window.ATO_CUSTOM_EXTRA_DICT);
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'data-bs-title', 'data-bs-content', 'alt'];
+  const SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+  // 当前阶段以纯英文界面为准（数据 CardName 已用官方英文卡名）。
+  // 只有用户显式在顶部下拉选择中文才启用中文层，留待最后统一做中文适配。
+  let enabled = localStorage.getItem('atoCustomLangV2') === 'zh';
+
+  function norm(s) {
+    return String(s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  const NDICT = {};
+  Object.keys(DICT).forEach(function (k) { NDICT[norm(k)] = DICT[k]; });
+
+  // 卡面目标标签由「位置 + 单位类型」拼成（Slowest Monster / Least HP Hero …），
+  // 两个词都来自 Enums，单独出现时另有词条，组合形式在这里统一拼。
+  const POS_ZH = {
+    Front: '前排', Middle: '中排', Back: '后排', Random: '随机', Anywhere: '任意',
+    Slowest: '速度最慢', Fastest: '速度最快', 'Least HP': '生命最低', 'Most HP': '生命最高'
+  };
+  const SIDE_ZH = { Hero: '英雄', Monster: '怪物', Unit: '单位' };
+  // 带「的」更符合中文语序：速度最慢的怪物 / 生命最高的英雄
+  const POS_DE = { Slowest: 1, Fastest: 1, 'Least HP': 1, 'Most HP': 1 };
+  const POS_SIDE_RE = /^(Front|Middle|Back|Random|Anywhere|Slowest|Fastest|Least HP|Most HP)\s+(Hero|Monster|Unit)$/;
+
+  // ---- 名词层：卡名 / 卡图名（仅用于显示）----
+  // 游戏靠英文 key 识别内容（Id / Sprite / 枚举值），所以这一层只做「显示翻译」：
+  // 表单里的 Name、写进 JSON 的字段、select 的 value 永远是英文原文。
+  const ZH_CARD = window.ATO_CARD_ZH || {};
+  // 官方语言包没覆盖的新卡（Sands of Ulminin 等）用补充译名补上，键为 slug 名。
+  if (window.ATO_CARD_ZH_EXTRA) {
+    Object.keys(window.ATO_CARD_ZH_EXTRA).forEach(function (k) { ZH_CARD[k] = window.ATO_CARD_ZH_EXTRA[k]; });
+  }
+  const ZH_CARD_EN = window.ATO_CARD_EN_ZH || {};
+  const ZH_SPRITE = window.ATO_SPRITE_ZH || {};
+  function slugKey(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+  // 原版卡表里有一批带 mnp / v2mnp 后缀的条目，去掉后缀再查一次能多覆盖一部分。
+  function nameKeys(name, id) {
+    const keys = [];
+    if (id) keys.push(String(id).toLowerCase());
+    if (name) keys.push(slugKey(name));
+    const stripped = [];
+    for (const k of keys) {
+      const s = k.replace(/(v2)?mnp$/, '');
+      if (s && s !== k && keys.indexOf(s) < 0 && stripped.indexOf(s) < 0) stripped.push(s);
+    }
+    return keys.concat(stripped);
+  }
+  function cardNameZh(name, id) {
+    const raw = (name == null ? '' : String(name));
+    if (!enabled || !raw) return raw;
+    const keys = nameKeys(raw, id);
+    for (const k of keys) { if (k && ZH_CARD[k]) return ZH_CARD[k]; }
+    if (ZH_CARD_EN[raw]) return ZH_CARD_EN[raw];
+    for (const k of keys) { if (k && ZH_SPRITE[k]) return ZH_SPRITE[k]; }
+    const nk = norm(raw);
+    if (nk && Object.prototype.hasOwnProperty.call(NDICT, nk)) return NDICT[nk];
+    return raw;
+  }
+  function spriteNameZh(name, key) {
+    const raw = (name == null ? '' : String(name));
+    if (!enabled) return raw;
+    const k = String((key || name || '')).toLowerCase();
+    const zh = ZH_SPRITE[k] || (raw ? ZH_SPRITE[slugKey(raw)] : null);
+    return zh || raw;
+  }
+  window.atoCardName = cardNameZh;
+
+  window.atoSpriteName = spriteNameZh;
+  window.atoIsZh = function () { return enabled; };
+
+  // 少量带数字的运行时描述（卡牌预览由 JS 拼出来）用规则兜底。
+  const RULES = [
+    [/^Deal\s+(\d+|X)\s+damage$/i, '造成 $1 点伤害'],
+    [/^Heal\s+(\d+|X)\s+HP$/i, '恢复 $1 点生命'],
+    [/^Lose\s+(\d+|X)\s+HP$/i, '失去 $1 点生命'],
+    [/^Draw\s+(\d+|X)\s+cards?$/i, '抽 $1 张牌'],
+    [/^(\d+|X)\s+damage$/i, '$1 点伤害']
+  ];
+
+  // 卡牌预览的描述是由「文字片段 + 图标 + 数字」拼出来的（Deal / <span>10</span> / 图标），
+  // 所以这里按「整段文本节点」做短语级对照，再用数字规则兜底，最后才落到词级替换。
+  const DESC_DICT = {
+    "Deal": "造成", "Apply": "施加", "Grant": "给予", "Gain": "获得", "You gain": "你获得",
+    "You suffer": "你承受", "Suffer": "承受", "Heal": "治疗", "Self heal": "自我治疗",
+    "recover": "恢复", "recover +": "恢复 +",
+    "All heroes recover": "所有英雄恢复", "All heroes recover +": "所有英雄恢复 +",
+    "lowest HP hero recovers": "生命最低的英雄恢复", "lowest HP hero recovers +": "生命最低的英雄恢复 +",
+    "lowest HP monster recovers": "生命最低的怪物恢复", "lowest HP monster recovers +": "生命最低的怪物恢复 +",
+    "Draw": "抽", "Discard": "弃掉", "Vanish": "消耗", "Put": "放置", "Place": "放置",
+    "Shuffle": "洗入", "Summon": "召唤", "Purge": "净化", "Purge your": "净化你的",
+    "Dispel": "驱散", "Dispel your": "驱散你的", "Steal": "窃取", "Transfer": "转移",
+    "Transform": "转化", "Transform damage to": "将伤害转化为", "Ignore block": "无视格挡",
+    "Immortal": "不朽", "Max HP": "最大生命", "HP": "生命", "X HP": "X 生命",
+    "Lose": "失去", "Lose X HP": "失去 X 生命", "You lose": "你失去",
+    "Speed": "速度", "Target loses": "目标失去", "Target sides": "目标两侧",
+    "All damage": "所有伤害", "All resistances": "所有抗性", "all resist and": "所有抗性且",
+    "Max. charges": "最大充能", "charges": "充能", "Requires": "需要", "Look": "查看",
+    "Pick": "选择", "Discover": "发现", "Duplicate": "复制", "Reveal": "展示",
+    "Put a copy of it into your hand": "将复制放入你的手牌",
+    "into your hand": "放入你的手牌", "put it into your hand": "放入你的手牌",
+    "on top of your deck": "置于你的牌堆顶", "place it on top of your deck": "置于你的牌堆顶",
+    "and put it at top of target's deck": "并置于目标牌堆顶",
+    "and shuffle it in target's deck": "并洗入目标牌堆", "and vanish": "并消耗",
+    "until discarded": "直到被弃掉", "extra discount": "额外折扣", "gold and shards": "金币与碎片",
+    "healing received per charge": "每层充能获得的治疗", "of your HP": "你的生命",
+    "random hero gains": "随机英雄获得", "resurrect with": "以……复活", "resurrect with +": "以……复活 +",
+    "When you die,": "当你死亡时，", "When you die, retain an additional": "当你死亡时，额外保留",
+    "When you play a": "当你打出", "If you play a": "如果你打出", "Split your": "平分你的",
+    "Double target": "双倍目标", "Triple target": "三倍目标",
+    "Double your": "使你的数值翻倍", "Triple your": "使你的数值变为三倍",
+    "Escapes": "逃脱", "Immune to:": "免疫：", "Cast card": "打出牌",
+    "Discard any of them": "弃掉其中任意张", "Discard X": "弃掉 X 张", "Draw X": "抽 X 张",
+    "Heal X": "治疗 X", "Vanish X": "消耗 X", "Self heal X": "自我治疗 X",
+    "Heal sides": "治疗两侧", "Heal yourself for": "你恢复",
+    "Increase aura charges by": "光环充能增加", "Reduce aura charges by": "光环充能减少",
+    "Increase curse charges by": "诅咒充能增加", "Reduce curse charges by": "诅咒充能减少",
+    "Reduce the cost of": "降低费用", "Merge": "融合", "Attach": "附加",
+    "- Repeat": "- 重复", "- Chain": "- 连锁", "- Jump": "- 跳跃",
+    "- Lasts": "- 持续", "- Lasts 1 use -": "- 持续 1 次 -", "- Lasts one turn -": "- 持续 1 回合 -",
+    "- Once per combat -": "- 每场战斗一次 -", "- Twice per combat -": "- 每场战斗两次 -",
+    "- Thrice per combat -": "- 每场战斗三次 -",
+    "[1 time/turn]": "[每回合 1 次]",
+    "[Combat start]": "[战斗开始]", "[Combat end]": "[战斗结束]",
+    "[Every round]": "[每回合]", "[Every turn]": "[每回合]", "[First turn]": "[首回合]",
+    "[When hit]": "[受击时]", "[When evaded]": "[被闪避时]", "[When healed]": "[被治疗时]",
+    "[When you block]": "[当你格挡时]", "[When you evade]": "[当你闪避时]",
+    "[When you heal a hero]": "[当你治疗英雄时]", "[Damage with hit]": "[命中时造成伤害]",
+    "[Damaged by others": "[被他人伤害", "[OC]": "[过载]", "[OC] Deal": "[过载] 造成", "[OC] Heal": "[过载] 治疗",
+    "[The next": "[下一个", "you monster!": "你这个怪物！", "Kill hero's pet (you monster!)": "杀死英雄的宠物（你这个怪物！）",
+    "(cost": "（费用", "(cost 0": "（费用 0", "(cost reduced by": "（费用降低"
+  };
+  const DESC_NDICT = {};
+  Object.keys(DESC_DICT).forEach(function (k) { DESC_NDICT[norm(k)] = DESC_DICT[k]; });
+
+  // 带数字/变量的片段：先整段匹配，避免被词级规则拆坏。
+  const DESC_RULES = [
+    [/^-\s*Repeat\s+(\d+)\s*-$/, '- 重复 $1 -'],
+    [/^-\s*Repeat up to\s+(\d+)\s*-$/, '- 最多重复 $1 次 -'],
+    [/^\[Every\s+(\d+)\s+turns?\]$/, '[每 $1 回合]'],
+    [/^\[On turn\s+(\d+)\]$/, '[第 $1 回合]'],
+    [/^\[(\d+)\s+times?\/turn\]$/, '[每回合 $1 次]'],
+    [/^\[The next\s+[\(（]?(\d+)/, '[接下来 $1'],
+    [/^\[The next\s+/, '[接下来'],
+    [/^\[Damaged by others\s*/i, '[被他人伤害'],
+    [/^Deal\s+(\d+|X)\s+damage$/i, '造成 $1 点伤害'],
+    [/^Heal\s+(\d+|X)\s+HP$/i, '恢复 $1 点生命'],
+    [/^Lose\s+(\d+|X)\s+HP$/i, '失去 $1 点生命'],
+    [/^Draw\s+(\d+|X)\s+cards?$/i, '抽 $1 张牌'],
+    [/^(\d+|X)\s+damage$/i, '$1 点伤害']
+  ];
+
+  // 词级兜底：整段没对上时才用，防止出现整句英文。
+  const DESCRIPTION_RULES = [
+    [/\bcharges\b/gi, '充能'], [/\bApply\b/g, '施加'], [/\bto all\b/gi, '对所有'],
+    [/\bThe next\b/g, '下个'], [/\bskills?\b/gi, '技能'], [/\bspells?\b/gi, '法术'],
+    [/\bheroes?\b/gi, '英雄'], [/\benemies\b/gi, '敌人'], [/\bmonsters?\b/gi, '怪物'],
+    [/\benergy\b/gi, '能量'], [/\bdamage\b/gi, '伤害'], [/\bheal(?:ing)?\b/gi, '治疗'],
+    [/\bblock(?:ed|s)?\b/gi, '格挡'], [/\bdraw\b/gi, '抽牌'], [/\bdiscard\b/gi, '弃牌'],
+    [/\brandom\b/gi, '随机'], [/\bturn\b/gi, '回合'], [/\bcombat\b/gi, '战斗'],
+    [/\bHP\b/g, '生命'], [/\bcards?\b/gi, '卡牌'], [/\bturns?\b/gi, '回合']
+  ];
+  function translateDescription(text) {
+    const raw = String(text);
+    const key = norm(raw);
+    if (!key) return raw;
+    let out = null;
+    if (Object.prototype.hasOwnProperty.call(DESC_NDICT, key)) out = DESC_NDICT[key];
+    if (out === null) {
+      for (const rule of DESC_RULES) {
+        const m = key.match(rule[0]);
+        if (m) { out = key.replace(rule[0], rule[1]); break; }
+      }
+    }
+    if (out === null) {
+      let v = raw;
+      for (const rule of DESCRIPTION_RULES) v = v.replace(rule[0], rule[1]);
+      return v;
+    }
+    const lead = raw.match(/^\s*/)[0];
+    const tail = raw.match(/\s*$/)[0];
+    return lead + out + tail;
+  }
+
+  function tr(s) {
+    if (!enabled || s == null) return s;
+    const raw = String(s);
+    const key = norm(raw);
+    if (!key) return raw;
+    let out = Object.prototype.hasOwnProperty.call(NDICT, key) ? NDICT[key] : null;
+    if (out === null) {
+      const paren = key.match(/^(.+?)\s*\(([^()]+)\)$/);
+      if (paren) {
+        const zhInside = (window.ATO_CARD_EN_ZH && window.ATO_CARD_EN_ZH[paren[2]]) ||
+          (Object.prototype.hasOwnProperty.call(NDICT, paren[2]) ? NDICT[paren[2]] : '');
+        if (zhInside) out = paren[1] + '（' + zhInside + '）';
+      }
+    }
+    if (out === null) {
+      // 目标位置 + 单位类型：Slowest Monster → 速度最慢的怪物
+      const ps = key.match(POS_SIDE_RE);
+      if (ps) out = POS_ZH[ps[1]] + (POS_DE[ps[1]] ? '的' : '') + SIDE_ZH[ps[2]];
+    }
+    if (out === null) {
+      // 类型/目标标签带 aux 后缀时是 "Melee Attack [...]" 这种整体文本，
+      // 先拆掉标记、翻译前段、再把标记接回去。
+      const aux = key.match(/^(.+?)\s*\[\.\.\.\]$/);
+      if (aux) {
+        const inner = tr(aux[1]);
+        if (inner !== aux[1]) out = inner + ' [...]';
+      }
+    }
+    if (out === null) {
+      for (let i = 0; i < RULES.length; i++) {
+        const m = key.match(RULES[i][0]);
+        if (m) { out = key.replace(RULES[i][0], RULES[i][1]); break; }
+      }
+    }
+    if (out === null) return raw;
+    const lead = raw.match(/^\s*/)[0];
+    const tail = raw.match(/\s*$/)[0];
+    return lead + out + tail;
+  }
+
+  function isSkipped(node) {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el) return false;
+    if (SKIP_TAGS[el.tagName]) return true;
+    if (!el.closest) return false;
+    // 卡名/卡图名由各自的显示函数翻译（含用户自建卡），这里再走一遍词表会把
+    // 自定义名字拆坏（例如 "Dragon Test Card" 里的 Card 被换成「卡牌」）。
+    return !!(el.closest('[data-ato-skip]') || el.closest('.boxfit_card_name, .ato-combobox-name'));
+  }
+
+  function translateNode(node) {
+    if (!node || isSkipped(node)) return;
+    if (node.nodeType === 3) {
+      // 只有描述区做「短语级」翻译：以前用 foreignObject 判断，会把卡名也卷进去。
+      const inDesc = node.parentElement && node.parentElement.closest && node.parentElement.closest('.svg-text-description, .boxfit_card_description, .boxfit_item_description');
+      // 描述区先按短语对照（Deal/Apply/Repeat…），再走通用词表兜底；
+      // enabled=false（英文界面）时两个函数都不生效，避免英文描述被中文污染。
+      let v = (enabled && inDesc) ? translateDescription(node.nodeValue) : node.nodeValue;
+      v = tr(v);
+      if (v !== node.nodeValue) node.nodeValue = v;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    for (const a of ATTRS) {
+      if (node.hasAttribute && node.hasAttribute(a)) {
+        const old = node.getAttribute(a);
+        const v = tr(old);
+        if (v !== old) node.setAttribute(a, v);
+      }
+    }
+  }
+
+  function apply(root) {
+    root = root || document;
+    if (root.nodeType === 3) { translateNode(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    if (isSkipped(root)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+    const list = [];
+    while (walker.nextNode()) list.push(walker.currentNode);
+    for (const n of list) translateNode(n);
+  }
+
+  function setEnabled(next) {
+    next = !!next;
+    if (next === enabled) return;
+    enabled = next;
+    localStorage.setItem('atoCustomLangV2', enabled ? 'zh' : 'en');
+    localStorage.removeItem('atoCustomLang');
+    const sel = document.getElementById('select_language');
+    if (sel) sel.value = enabled ? 'zh' : 'en';
+    // 任何方向的语言切换都重载：卡图/卡牌下拉的本地化文本在页面初始化时按语言生成。
+    location.reload();
+  }
+
+  function setupLanguageControl() {
+    const sel = document.getElementById('select_language');
+    if (sel) {
+      sel.value = enabled ? 'zh' : 'en';
+      sel.addEventListener('change', function () { setEnabled(sel.value === 'zh'); });
+      sel.setAttribute('data-ato-skip', '');
+    }
+  }
+
+  function boot() {
+    apply(document);
+    setupLanguageControl();
+    const mo = new MutationObserver(function (records) {
+      for (const r of records) {
+        if (r.type === 'characterData') translateNode(r.target);
+        else if (r.type === 'attributes' && r.target && ATTRS.indexOf(r.attributeName) >= 0) translateNode(r.target);
+        else if (r.addedNodes) for (const n of r.addedNodes) apply(n);
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+
+    const rawAlert = window.alert, rawConfirm = window.confirm, rawPrompt = window.prompt;
+    window.alert = function (m) { return rawAlert(tr(String(m))); };
+    window.confirm = function (m) { return rawConfirm(tr(String(m))); };
+    window.prompt = function (m, d) { return rawPrompt(tr(String(m)), d); };
+    window.__atoI18N = { tr: tr, apply: apply, setEnabled: setEnabled, isEnabled: function () { return enabled; } };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

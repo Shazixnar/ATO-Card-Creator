@@ -1,0 +1,83 @@
+# Across the Obelisk 卡牌编辑器（在线版）
+
+> 在浏览器里制作《Across the Obelisk》的自定义卡牌 / 物品，导出可直接给 Obeliskial Content 使用的 JSON 与图片。
+
+**在线使用：** <https://shazixnar.github.io/ATO-Card-Creator/>
+
+打开即用，不需要安装任何东西。原站 `code.secretsisters.gay` 已停服，这个版本是从作者公开源码重建并修复的离线/在线可用版本。
+
+---
+
+## 能做什么
+
+- **创建 / 编辑卡牌与物品**：费用、类型、稀有度、目标、描述、升级变体（A / B / Rare）、附魔、固有/消耗等全部字段
+- **从原版卡起步**：搜索原版 3000+ 张卡牌作为模板，一键带出本体与全部升级版本
+- **实时卡面预览**：卡图、卡框、描述、目标标签即时渲染，所见即所得
+- **卡图选择**：1500+ 张官方卡图，支持中英文搜索；也可以上传自己的卡图
+- **音效 / 特效预览**：试听技能音效、播放技能特效动画
+- **中英双语界面**：中文界面显示官方中文卡名与描述，**写进 JSON 的 ID、CardName、Sprite、枚举值始终是英文**，游戏识别不受影响
+- **导出成包**：生成 `cards.json` + 图片 + 可直接放进 mod 的压缩包
+
+## 数据存在哪里（重要）
+
+编辑器用浏览器的 **IndexedDB 本地存储**保存你做的卡，没有账号、没有服务器，别人也看不到你的卡。
+
+- 换电脑、换浏览器、清理浏览器数据、用无痕模式 → **卡会不见**
+- 请用页面里的 **导出 / 备份** 功能定期导出，换设备时再导入
+- 同一个浏览器同一个域名下数据会自动保存
+
+## 本地运行（可选）
+
+想离线用或自己改代码，把仓库克隆下来，用任意静态服务器打开即可：
+
+```bash
+# 方式一：Python
+python -m http.server 8080
+
+# 方式二：Node
+npx serve .
+```
+
+然后访问 <http://localhost:8080/>（会自动跳到编辑器）。
+
+> 不要直接双击 `AtO_Custom.html` 用 `file://` 打开，浏览器会拦截本地资源请求，卡图和数据加载不出来。
+
+## 目录结构
+
+| 路径 | 内容 |
+| --- | --- |
+| `AtO_Custom.html` / `AtO_Custom.js` | 卡牌编辑器主体 |
+| `AtO.html` / `AtO_How_To.html` / `AtO_Seeds.html` | 原站附带的介绍、教程、种子检查页 |
+| `AtO_images/card/` | 官方卡图（约 2100 张） |
+| `AtO_other/vanilla_cards/` | 原版卡牌数据（约 7700 个 JSON，用于模板与搜索） |
+| `AtO_sounds/` | 技能音效试听素材 |
+| `AtO_fx/` | 技能特效精灵表 |
+| `i18n*.js` | 中英文界面与译名表 |
+| `vendor/` | Bootstrap / jQuery / JSZip / FileSaver / Dexie |
+
+## 发布到 GitHub Pages
+
+仓库已按 Pages 的静态站要求整理好（相对路径、大小写一致、`.nojekyll`）：
+
+1. 在 GitHub 新建仓库（例如 `ATO-Card-Creator`），**不要**勾选初始化 README
+2. 本地推送：
+   ```bash
+   git remote add origin https://github.com/<你的用户名>/ATO-Card-Creator.git
+   git push -u origin main
+   ```
+3. 仓库 **Settings → Pages** → Source 选 `Deploy from a branch` → 分支 `main`、目录 `/ (root)` → Save
+4. 等 1～2 分钟，访问 `https://<你的用户名>.github.io/ATO-Card-Creator/`
+
+仓库体积约 307 MB，主要是官方卡图与原版卡数据，首次推送会比较慢；之后只推改动。
+
+## 与原站的关系
+
+- 原站：<https://code.secretsisters.gay/AtO_Custom>（已停服）
+- 源码：<https://github.com/stiffmeds/secretsisters_code>
+- 本仓库在原作者代码基础上做了：游戏 1.7.6 新 schema 兼容、原版卡数据更新到当前版本、中英文对照、卡图/卡牌搜索、若干交互与导出问题修复
+
+## 致谢与声明
+
+- 原作者 **stiffmeds**（Obeliskial Content / secretsisters_code）
+- 游戏《Across the Obelisk》由 Dreamsite Games 开发，卡图、音效等素材版权归其所有
+- 本项目仅用于玩家自制 mod 的内容创作，请勿用于商业用途
