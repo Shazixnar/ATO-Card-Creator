@@ -579,17 +579,32 @@
   "Search": "搜索"
 };
   if (window.ATO_CUSTOM_EXTRA_DICT) Object.assign(DICT, window.ATO_CUSTOM_EXTRA_DICT);
+  // 德语层：界面文案 / 枚举 / 描述短语由 i18n-de.js 提供（术语对齐游戏官方德语包），
+  // 卡名由 i18n-cards-de.js 提供（直接取自游戏 resources.assets 的官方 de_cards）。
+  const DE = window.ATO_DICT_DE || {};
+  if (window.ATO_ENUM_DE) {
+    Object.keys(window.ATO_ENUM_DE).forEach(function (k) { DE[k] = window.ATO_ENUM_DE[k]; });
+  }
   const ATTRS = ['placeholder', 'title', 'aria-label', 'data-bs-title', 'data-bs-content', 'alt'];
   const SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
-  // 当前阶段以纯英文界面为准（数据 CardName 已用官方英文卡名）。
-  // 只有用户显式在顶部下拉选择中文才启用中文层，留待最后统一做中文适配。
-  let enabled = localStorage.getItem('atoCustomLangV2') === 'zh';
+  // 语言：'en' | 'zh' | 'de'。切换靠 localStorage + reload，所以页面生命周期内不会变。
+  function readLang() {
+    const v = localStorage.getItem('atoCustomLangV3');
+    if (v === 'zh' || v === 'de' || v === 'en') return v;
+    // 兼容旧版本只存 zh/en 的键
+    return localStorage.getItem('atoCustomLangV2') === 'zh' ? 'zh' : 'en';
+  }
+  const lang = readLang();
+  const enabled = lang === 'zh';     // 中文专属逻辑：中文搜索、中文名提示等
+  const localized = lang !== 'en';   // 是否做显示翻译（中文或德语）
 
   function norm(s) {
     return String(s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
   }
   const NDICT = {};
   Object.keys(DICT).forEach(function (k) { NDICT[norm(k)] = DICT[k]; });
+  const NDICT_DE = {};
+  Object.keys(DE).forEach(function (k) { NDICT_DE[norm(k)] = DE[k]; });
 
   // 卡面目标标签由「位置 + 单位类型」拼成（Slowest Monster / Least HP Hero …），
   // 两个词都来自 Enums，单独出现时另有词条，组合形式在这里统一拼。
@@ -601,6 +616,18 @@
   // 带「的」更符合中文语序：速度最慢的怪物 / 生命最高的英雄
   const POS_DE = { Slowest: 1, Fastest: 1, 'Least HP': 1, 'Most HP': 1 };
   const POS_SIDE_RE = /^(Front|Middle|Back|Random|Anywhere|Slowest|Fastest|Least HP|Most HP)\s+(Hero|Monster|Unit)$/;
+  // 德语要按名词性别变格，逐词拼会出错（Langsamste Held ✗），所以整组列出。
+  const POS_SIDE_DE = {
+    Front: { Hero: 'Held (vorne)', Monster: 'Monster (vorne)', Unit: 'Einheit (vorne)' },
+    Middle: { Hero: 'Held (mitte)', Monster: 'Monster (mitte)', Unit: 'Einheit (mitte)' },
+    Back: { Hero: 'Held (hinten)', Monster: 'Monster (hinten)', Unit: 'Einheit (hinten)' },
+    Random: { Hero: 'Zufälliger Held', Monster: 'Zufälliges Monster', Unit: 'Zufällige Einheit' },
+    Anywhere: { Hero: 'Held (beliebig)', Monster: 'Monster (beliebig)', Unit: 'Einheit (beliebig)' },
+    Slowest: { Hero: 'Langsamster Held', Monster: 'Langsamstes Monster', Unit: 'Langsamste Einheit' },
+    Fastest: { Hero: 'Schnellster Held', Monster: 'Schnellstes Monster', Unit: 'Schnellste Einheit' },
+    'Least HP': { Hero: 'Held mit wenigsten LP', Monster: 'Monster mit wenigsten LP', Unit: 'Einheit mit wenigsten LP' },
+    'Most HP': { Hero: 'Held mit meisten LP', Monster: 'Monster mit meisten LP', Unit: 'Einheit mit meisten LP' }
+  };
 
   // ---- 名词层：卡名 / 卡图名（仅用于显示）----
   // 游戏靠英文 key 识别内容（Id / Sprite / 枚举值），所以这一层只做「显示翻译」：
@@ -612,6 +639,7 @@
   }
   const ZH_CARD_EN = window.ATO_CARD_EN_ZH || {};
   const ZH_SPRITE = window.ATO_SPRITE_ZH || {};
+  const DE_CARD = window.ATO_CARD_DE || {};
   function slugKey(s) {
     return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
   }
@@ -629,8 +657,14 @@
   }
   function cardNameZh(name, id) {
     const raw = (name == null ? '' : String(name));
-    if (!enabled || !raw) return raw;
+    if (!localized || !raw) return raw;
     const keys = nameKeys(raw, id);
+    if (lang === 'de') {
+      // 德语只认官方 de_cards 表：用户自建卡的名字没有德语来源，必须原样显示，
+      // 也不能落到通用词表（否则起名 "Speed" 会被翻成 Tempo）。
+      for (const k of keys) { if (k && DE_CARD[k]) return DE_CARD[k]; }
+      return raw;
+    }
     for (const k of keys) { if (k && ZH_CARD[k]) return ZH_CARD[k]; }
     if (ZH_CARD_EN[raw]) return ZH_CARD_EN[raw];
     for (const k of keys) { if (k && ZH_SPRITE[k]) return ZH_SPRITE[k]; }
@@ -640,8 +674,12 @@
   }
   function spriteNameZh(name, key) {
     const raw = (name == null ? '' : String(name));
-    if (!enabled) return raw;
+    if (!localized) return raw;
     const k = String((key || name || '')).toLowerCase();
+    if (lang === 'de') {
+      const de = DE_CARD[k] || (raw ? DE_CARD[slugKey(raw)] : null);
+      return de || raw;
+    }
     const zh = ZH_SPRITE[k] || (raw ? ZH_SPRITE[slugKey(raw)] : null);
     return zh || raw;
   }
@@ -657,6 +695,14 @@
     [/^Lose\s+(\d+|X)\s+HP$/i, '失去 $1 点生命'],
     [/^Draw\s+(\d+|X)\s+cards?$/i, '抽 $1 张牌'],
     [/^(\d+|X)\s+damage$/i, '$1 点伤害']
+  ];
+  // 德语语序不同（数量在前、名词在后），规则单独一套。
+  const RULES_DE = [
+    [/^Deal\s+(\d+|X)\s+damage$/i, 'Verursacht $1 Schaden'],
+    [/^Heal\s+(\d+|X)\s+HP$/i, 'Heilt $1 LP'],
+    [/^Lose\s+(\d+|X)\s+HP$/i, 'Verliert $1 LP'],
+    [/^Draw\s+(\d+|X)\s+cards?$/i, 'Zieht $1 Karten'],
+    [/^(\d+|X)\s+damage$/i, '$1 Schaden']
   ];
 
   // 卡牌预览的描述是由「文字片段 + 图标 + 数字」拼出来的（Deal / <span>10</span> / 图标），
@@ -713,6 +759,9 @@
   };
   const DESC_NDICT = {};
   Object.keys(DESC_DICT).forEach(function (k) { DESC_NDICT[norm(k)] = DESC_DICT[k]; });
+  const DESC_DICT_DE = window.ATO_DESC_DE || {};
+  const DESC_NDICT_DE = {};
+  Object.keys(DESC_DICT_DE).forEach(function (k) { DESC_NDICT_DE[norm(k)] = DESC_DICT_DE[k]; });
 
   // 带数字/变量的片段：先整段匹配，避免被词级规则拆坏。
   const DESC_RULES = [
@@ -741,21 +790,45 @@
     [/\brandom\b/gi, '随机'], [/\bturn\b/gi, '回合'], [/\bcombat\b/gi, '战斗'],
     [/\bHP\b/g, '生命'], [/\bcards?\b/gi, '卡牌'], [/\bturns?\b/gi, '回合']
   ];
+  // 德语描述：片段顺序与中文不同，整段规则单独一套（数字在前、名词在后）。
+  const DESC_RULES_DE = [
+    [/^-\s*Repeat\s+(\d+)\s*-$/, '- $1 Mal wiederholen -'],
+    [/^-\s*Repeat up to\s+(\d+)\s*-$/, '- bis zu $1 Mal wiederholen -'],
+    [/^\[Every\s+(\d+)\s+turns?\]$/, '[Alle $1 Züge]'],
+    [/^\[On turn\s+(\d+)\]$/, '[In Zug $1]'],
+    [/^\[(\d+)\s+times?\/turn\]$/, '[$1 Mal/Zug]'],
+    [/^\[The next\s+[\(（]?(\d+)/, '[Die nächsten $1'],
+    [/^\[The next\s+/, '[Die nächste'],
+    [/^Deal\s+(\d+|X)\s+damage$/i, 'Verursacht $1 Schaden'],
+    [/^Heal\s+(\d+|X)\s+HP$/i, 'Heilt $1 LP'],
+    [/^Lose\s+(\d+|X)\s+HP$/i, 'Verliert $1 LP'],
+    [/^Draw\s+(\d+|X)\s+cards?$/i, 'Zieht $1 Karten'],
+    [/^(\d+|X)\s+damage$/i, '$1 Schaden']
+  ];
+  // 德语词级兜底：只替换少量高频名词，避免破坏德语语序。
+  const DESCRIPTION_RULES_DE = [
+    [/\bdamage\b/gi, 'Schaden'], [/\bhealing\b/gi, 'Heilung'], [/\bheroes\b/gi, 'Helden'],
+    [/\bmonsters?\b/gi, 'Monster'], [/\benemies\b/gi, 'Gegner'], [/\benergy\b/gi, 'Energie'],
+    [/\bcombat\b/gi, 'Kampf'], [/\brandom\b/gi, 'zufällig']
+  ];
   function translateDescription(text) {
     const raw = String(text);
     const key = norm(raw);
     if (!key) return raw;
+    const T = lang === 'de' ? DESC_NDICT_DE : DESC_NDICT;
+    const R = lang === 'de' ? DESC_RULES_DE : DESC_RULES;
+    const W = lang === 'de' ? DESCRIPTION_RULES_DE : DESCRIPTION_RULES;
     let out = null;
-    if (Object.prototype.hasOwnProperty.call(DESC_NDICT, key)) out = DESC_NDICT[key];
+    if (Object.prototype.hasOwnProperty.call(T, key)) out = T[key];
     if (out === null) {
-      for (const rule of DESC_RULES) {
+      for (const rule of R) {
         const m = key.match(rule[0]);
         if (m) { out = key.replace(rule[0], rule[1]); break; }
       }
     }
     if (out === null) {
       let v = raw;
-      for (const rule of DESCRIPTION_RULES) v = v.replace(rule[0], rule[1]);
+      for (const rule of W) v = v.replace(rule[0], rule[1]);
       return v;
     }
     const lead = raw.match(/^\s*/)[0];
@@ -764,23 +837,28 @@
   }
 
   function tr(s) {
-    if (!enabled || s == null) return s;
+    if (!localized || s == null) return s;
+    const T = lang === 'de' ? NDICT_DE : NDICT;
     const raw = String(s);
     const key = norm(raw);
     if (!key) return raw;
-    let out = Object.prototype.hasOwnProperty.call(NDICT, key) ? NDICT[key] : null;
+    let out = Object.prototype.hasOwnProperty.call(T, key) ? T[key] : null;
     if (out === null) {
       const paren = key.match(/^(.+?)\s*\(([^()]+)\)$/);
       if (paren) {
-        const zhInside = (window.ATO_CARD_EN_ZH && window.ATO_CARD_EN_ZH[paren[2]]) ||
-          (Object.prototype.hasOwnProperty.call(NDICT, paren[2]) ? NDICT[paren[2]] : '');
-        if (zhInside) out = paren[1] + '（' + zhInside + '）';
+        const insideKey = norm(paren[2]);
+        const inside = Object.prototype.hasOwnProperty.call(T, insideKey) ? T[insideKey]
+          : ((lang === 'zh' && window.ATO_CARD_EN_ZH && window.ATO_CARD_EN_ZH[paren[2]]) || '');
+        if (inside) out = paren[1] + (lang === 'de' ? ' (' + inside + ')' : '（' + inside + '）');
       }
     }
     if (out === null) {
-      // 目标位置 + 单位类型：Slowest Monster → 速度最慢的怪物
+      // 目标位置 + 单位类型：Slowest Monster → 速度最慢的怪物 / Langsamstes Monster
       const ps = key.match(POS_SIDE_RE);
-      if (ps) out = POS_ZH[ps[1]] + (POS_DE[ps[1]] ? '的' : '') + SIDE_ZH[ps[2]];
+      if (ps) {
+        out = lang === 'de' ? POS_SIDE_DE[ps[1]][ps[2]]
+          : POS_ZH[ps[1]] + (POS_DE[ps[1]] ? '的' : '') + SIDE_ZH[ps[2]];
+      }
     }
     if (out === null) {
       // 类型/目标标签带 aux 后缀时是 "Melee Attack [...]" 这种整体文本，
@@ -792,9 +870,10 @@
       }
     }
     if (out === null) {
-      for (let i = 0; i < RULES.length; i++) {
-        const m = key.match(RULES[i][0]);
-        if (m) { out = key.replace(RULES[i][0], RULES[i][1]); break; }
+      const rules = lang === 'de' ? RULES_DE : RULES;
+      for (let i = 0; i < rules.length; i++) {
+        const m = key.match(rules[i][0]);
+        if (m) { out = key.replace(rules[i][0], rules[i][1]); break; }
       }
     }
     if (out === null) return raw;
@@ -820,8 +899,8 @@
       // 只有描述区做「短语级」翻译：以前用 foreignObject 判断，会把卡名也卷进去。
       const inDesc = node.parentElement && node.parentElement.closest && node.parentElement.closest('.svg-text-description, .boxfit_card_description, .boxfit_item_description');
       // 描述区先按短语对照（Deal/Apply/Repeat…），再走通用词表兜底；
-      // enabled=false（英文界面）时两个函数都不生效，避免英文描述被中文污染。
-      let v = (enabled && inDesc) ? translateDescription(node.nodeValue) : node.nodeValue;
+      // 英文界面时两个函数都不生效，避免英文描述被翻译污染。
+      let v = (localized && inDesc) ? translateDescription(node.nodeValue) : node.nodeValue;
       v = tr(v);
       if (v !== node.nodeValue) node.nodeValue = v;
       return;
@@ -847,23 +926,23 @@
     for (const n of list) translateNode(n);
   }
 
-  function setEnabled(next) {
-    next = !!next;
-    if (next === enabled) return;
-    enabled = next;
-    localStorage.setItem('atoCustomLangV2', enabled ? 'zh' : 'en');
+  function setLang(next) {
+    next = (next === 'zh' || next === 'de') ? next : 'en';
+    if (next === lang) return;
+    localStorage.setItem('atoCustomLangV3', next);
+    localStorage.removeItem('atoCustomLangV2');
     localStorage.removeItem('atoCustomLang');
-    const sel = document.getElementById('select_language');
-    if (sel) sel.value = enabled ? 'zh' : 'en';
-    // 任何方向的语言切换都重载：卡图/卡牌下拉的本地化文本在页面初始化时按语言生成。
+    // 任何语言切换都重载：卡图/卡牌下拉的本地化文本在页面初始化时按语言生成。
     location.reload();
   }
+  // 兼容旧调用（true = 中文 / false = 英文）
+  function setEnabled(next) { setLang(next ? 'zh' : 'en'); }
 
   function setupLanguageControl() {
     const sel = document.getElementById('select_language');
     if (sel) {
-      sel.value = enabled ? 'zh' : 'en';
-      sel.addEventListener('change', function () { setEnabled(sel.value === 'zh'); });
+      sel.value = lang;
+      sel.addEventListener('change', function () { setLang(sel.value); });
       sel.setAttribute('data-ato-skip', '');
     }
   }
@@ -884,7 +963,16 @@
     window.alert = function (m) { return rawAlert(tr(String(m))); };
     window.confirm = function (m) { return rawConfirm(tr(String(m))); };
     window.prompt = function (m, d) { return rawPrompt(tr(String(m)), d); };
-    window.__atoI18N = { tr: tr, apply: apply, setEnabled: setEnabled, isEnabled: function () { return enabled; } };
+    window.__atoI18N = {
+      tr: tr,
+      apply: apply,
+      setEnabled: setEnabled,
+      setLang: setLang,
+      lang: function () { return lang; },
+      isEnabled: function () { return localized; }
+    };
+    window.atoLang = function () { return lang; };
+    window.atoIsLocalized = function () { return localized; };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

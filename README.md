@@ -17,7 +17,7 @@
 - **实时卡面预览**：卡图、卡框、描述、目标标签即时渲染，所见即所得
 - **卡图选择**：1500+ 张官方卡图，支持中英文搜索；也可以上传自己的卡图
 - **音效 / 特效预览**：试听技能音效、播放技能特效动画
-- **中英双语界面**：中文界面显示官方中文卡名与描述，**写进 JSON 的 ID、CardName、Sprite、枚举值始终是英文**，游戏识别不受影响
+- **中 / 英 / 德三语界面**：右上角语言菜单可随时切换，中文与德语显示本地化卡名、卡面描述与全部界面文案，**写进 JSON 的 ID、CardName、Sprite、枚举值始终是英文**，游戏识别不受影响
 - **导出成包**：生成 `cards.json` + 图片 + 可直接放进 mod 的压缩包
 
 ## 数据存在哪里（重要）
@@ -54,7 +54,7 @@ npx serve .
 | `AtO_other/vanilla_cards/` | 原版卡牌数据（约 7700 个 JSON，用于模板与搜索） |
 | `AtO_sounds/` | 技能音效试听素材 |
 | `AtO_fx/` | 技能特效精灵表 |
-| `i18n*.js` | 中英文界面与译名表 |
+| `i18n*.js` | 界面与译名表：`i18n.js` 为三语核心，`i18n-de.js` / `i18n-cards-de.js` 为德语界面与卡名（取自游戏官方语言包） |
 | `vendor/` | Bootstrap / jQuery / JSZip / FileSaver / Dexie |
 
 ## 发布到 GitHub Pages
@@ -76,7 +76,9 @@ npx serve .
 
 - 原站：<https://code.secretsisters.gay/AtO_Custom>（已停服）
 - 源码：<https://github.com/stiffmeds/secretsisters_code>
-- 本仓库在原作者代码基础上做了：游戏 1.7.6 新 schema 兼容、原版卡数据更新到当前版本、中英文对照、卡图/卡牌搜索、若干交互与导出问题修复
+- 本仓库在原作者代码基础上做了：游戏 1.7.6 新 schema 兼容、原版卡数据更新到当前版本、中 / 英 / 德三语对照、卡图/卡牌搜索、若干交互与导出问题修复
+
+> 说明：`AtO_other/vanilla_cards/` 的原版卡数据来自游戏内 Obeliskial Essentials 导出，导出时的游戏语言决定了 `Target`、`DescriptionNormalized` 这类**缓存显示字段**的文字（本仓库为中文）。这些字段游戏会在运行时按玩家语言重新生成，导出卡牌留空或保持原样都不影响成卡，关键定义字段（ID / CardName / Sprite / 枚举）始终是英文。
 
 ## 致谢与声明
 

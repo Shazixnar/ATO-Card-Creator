@@ -9305,12 +9305,15 @@ $(document).ready(function () {
     var spritePicker = $("#select_sprite_picker");
     var spriteSearch = $("#search_sprite_picker");
     var spriteList = $("#list_sprite_picker");
-    var spriteZh = (typeof window.atoIsZh === "function") && window.atoIsZh();
-    // 这个 select 带 data-ato-skip（option 文本已是「中文 (key)」形式，不需要再走
+    var uiLang = (typeof window.atoLang === "function") ? window.atoLang() : "en";
+    // 这个 select 带 data-ato-skip（option 文本已是「本地名 (key)」形式，不需要再走
     // 通用词表），所以占位项要手动按语言设置。
-    if (spriteZh) {
+    if (uiLang === "zh") {
         spritePicker.find('option[value=""]').text("选择卡图……");
         spriteSearch.attr("placeholder", "搜索卡图…").attr("aria-label", "选择卡图");
+    } else if (uiLang === "de") {
+        spritePicker.find('option[value=""]').text("Kartenbild wählen…");
+        spriteSearch.attr("placeholder", "Kartenbild suchen…").attr("aria-label", "Kartenbild wählen");
     };
     vanillaSpriteList.forEach(function (spriteName) {
         $('<option/>', { value: spriteName, text: spriteDisplayName(spriteName) }).appendTo(spritePicker);
@@ -9596,9 +9599,11 @@ $(document).ready(function () {
     var vanillaActive = -1;
     var vanillaMatches = [];
     var vanillaTyping = false;
-    vanillaSearch.attr("placeholder", ((typeof window.atoIsZh === "function") && window.atoIsZh())
+    vanillaSearch.attr("placeholder", (uiLang === "zh")
         ? ("搜索 " + vanillaPicker.length + " 张卡牌…")
-        : ("Search " + vanillaPicker.length + " cards..."));
+        : (uiLang === "de")
+            ? (vanillaPicker.length + " Karten durchsuchen…")
+            : ("Search " + vanillaPicker.length + " cards..."));
     // 弹层挪到 body 并改成 position:fixed：模态框、#meds-scrollbox 都有 overflow，
     // 留在原地会被裁掉下半截，滚不到底。
     vanillaList.addClass("ato-popup").appendTo(document.body);
@@ -9644,8 +9649,8 @@ $(document).ready(function () {
         // 空查询要列全部：否则当前选中的卡（比如 Defend）可能排在 200 名之后，
         // 聚焦时无法滚到它。有输入时仍限制 200 条，避免每次按键都铺满 DOM。
         var limit = q ? 200 : vanillaPicker.length;
-        // 中文界面下中文卡名也参与匹配（中文输入时 q 是中文）；英文界面只有英文可命中。
-        var zhOn = (typeof window.atoIsZh === "function") && window.atoIsZh();
+        // 中文/德语界面下本地化卡名也参与匹配；英文界面只有英文可命中。
+        var zhOn = (typeof window.atoIsLocalized === "function") && window.atoIsLocalized();
         for (var i = 0; i < vanillaPicker.length && vanillaMatches.length < limit; i++) {
             var c = vanillaPicker[i];
             if (!q
@@ -10451,9 +10456,16 @@ $(document).ready(function () {
 // value 始终是数据里的 sprite key，不受显示语言影响。
 function spriteDisplayName(key) {
     try {
-        if (window.__atoI18N && window.__atoI18N.isEnabled && window.__atoI18N.isEnabled() && window.atoZhSprite) {
-            var zh = window.atoZhSprite(key);
-            if (zh) return zh + ' (' + key + ')';
+        if (window.__atoI18N && window.__atoI18N.isEnabled && window.__atoI18N.isEnabled()) {
+            var uiLang = (typeof window.atoLang === "function") ? window.atoLang() : "zh";
+            var name = "";
+            if (uiLang === "de") {
+                // 德语卡图名取自官方 de_cards（键就是 sprite key）。
+                name = (typeof window.atoSpriteName === "function") ? window.atoSpriteName(key, key) : "";
+            } else if (window.atoZhSprite) {
+                name = window.atoZhSprite(key);
+            };
+            if (name && name !== key) return name + ' (' + key + ')';
         }
     } catch (e) { }
     return key;
@@ -10484,12 +10496,13 @@ function cardObject2Fields(card) {
     $("#text_upgrades_to_b").val(card.UpgradesTo2.toLowerCase());
     $("#text_upgrades_to_rare").val(card.UpgradesToRare.toLowerCase());
     $("#text_name").val(card.CardName);
-    // 中文界面：名称输入框里必须保持英文 key（游戏识别用），悬停给出中文名对照。
-    if (typeof window.atoCardName === "function" && typeof window.atoIsZh === "function" && window.atoIsZh()) {
-        var zhNameHint = window.atoCardName(card.CardName, card.ID);
-        $("#text_name").attr("title", (zhNameHint && zhNameHint !== card.CardName)
-            ? ("中文名：" + zhNameHint + "（写入游戏仍为英文 ID / Name）")
-            : "游戏用英文标识，此处请保持英文");
+    // 本地化界面：名称输入框里必须保持英文 key（游戏识别用），悬停给出本地名对照。
+    if (typeof window.atoCardName === "function" && typeof window.atoIsLocalized === "function" && window.atoIsLocalized()) {
+        var nameHint = window.atoCardName(card.CardName, card.ID);
+        var isDeUi = (typeof window.atoLang === "function") && window.atoLang() === "de";
+        $("#text_name").attr("title", (nameHint && nameHint !== card.CardName)
+            ? ((isDeUi ? "Deutsch: " : "中文名：") + nameHint + (isDeUi ? " (im Spiel bleibt der englische Name)" : "（写入游戏仍为英文 ID / Name）"))
+            : (isDeUi ? "Das Spiel erkennt englische IDs – bitte Englisch beibehalten" : "游戏用英文标识，此处请保持英文"));
     } else {
         $("#text_name").removeAttr("title");
     }
@@ -13873,7 +13886,7 @@ function isVanillaCardName(name) {
 function descCardName(name, id) {
     var nm = (name === "" || name == null) ? "" : String(name);
     if (!nm) return "";
-    if (!(typeof window.atoIsZh === "function" && window.atoIsZh())) return nm;
+    if (!(typeof window.atoIsLocalized === "function" && window.atoIsLocalized())) return nm;
     if (isVanillaCardName(nm)) return (typeof window.atoCardName === "function") ? window.atoCardName(nm, id) : nm;
     // 自定义卡的名字按原样显示；其余（原版 ID 兜底）沿用按 ID 查译名。
     if (customCards && id && customCards.hasOwnProperty(id)) return nm;
@@ -13889,31 +13902,37 @@ function localizeReadonlySummary(sel) {
     var el = $(sel);
     if (!el.length) return;
     var cur = String(el.val() == null ? "" : el.val());
+    var uiLang = (typeof window.atoLang === "function") ? window.atoLang() : "en";
+    var label = (uiLang === "de") ? "Original: " : "英文原文：";
+    // 记住「上次翻译出来的值」：德语译文同样带字母，不能再用「含字母就算英文」判断，
+    // 否则 updateDisplay 每次调用都会把德语再翻一遍。
+    if (el.attr("data-ato-localized") === cur) {
+        if (summaryRawCache[sel]) el.attr("title", label + summaryRawCache[sel]);
+        return;
+    };
     if (!/[A-Za-z]/.test(cur)) {
-        // 已经是中文（或空）：不改值，只把英文原文补回悬停提示
-        // 前缀「英文原文：」既便于对照，也让 i18n 的通用词表不会命中整段
-        if (summaryRawCache[sel]) el.attr("title", "英文原文：" + summaryRawCache[sel]);
+        if (summaryRawCache[sel]) el.attr("title", label + summaryRawCache[sel]);
         return;
     };
     summaryRawCache[sel] = cur;
-    if (!(typeof window.atoIsZh === "function" && window.atoIsZh())) {
-        el.removeAttr("title");
+    if (!(typeof window.atoIsLocalized === "function" && window.atoIsLocalized())) {
+        el.removeAttr("data-ato-localized").removeAttr("title");
         return;
     };
     var parts = cur.split(/,\s*/);
-    var zh = parts.map(function (p) {
+    var out = parts.map(function (p) {
         return (window.__atoI18N && window.__atoI18N.tr) ? window.__atoI18N.tr(p) : p;
-    }).join("，");
-    el.val(zh);
-    el.attr("title", "英文原文：" + cur);
+    }).join(uiLang === "de" ? ", " : "，");
+    el.val(out).attr("data-ato-localized", out).attr("title", label + cur);
 };
 
 function cardDisplayName(card) {
     if (!card) return "";
+    var uiLang = (typeof window.atoLang === "function") ? window.atoLang() : "en";
     var nm = (card.CardName === "" || card.CardName == null) ? "(no name)" : String(card.CardName);
-    var zhOn = (typeof window.atoIsZh === "function" && window.atoIsZh());
+    var zhOn = (typeof window.atoIsLocalized === "function" && window.atoIsLocalized());
     if (!zhOn) return nm;
-    if (nm === "(no name)") return "（未命名）";
+    if (nm === "(no name)") return (uiLang === "de") ? "(kein Name)" : "（未命名）";
     // 只有名字本身就是原版卡名时才显示官方译名，其余按用户输入原样显示。
     if (!isVanillaCardName(nm)) return nm;
     return (typeof window.atoCardName === "function") ? window.atoCardName(nm, card.ID) : nm;
