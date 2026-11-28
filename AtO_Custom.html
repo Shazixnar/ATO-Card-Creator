@@ -1269,6 +1269,79 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <!--Enchant Weapons style discovery card-->
+                                    <div id="row_discovery_enchantment" class="row gx-4 gy-2 mb-2 show-group-item">
+                                        <div class="col col-12">
+                                            <div class="input-group">
+                                                <span class="input-group-text" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Enchant Weapons style: discovers cards, shows the vanilla discover description, and does NOT write ItemEnchantment / attach to the hero. Use the Vanish checkbox to decide whether the card is consumed after play.">Discovery Enchantment</span>
+                                                <div class="input-group-text meds-text-bg-darker">
+                                                    <input class="form-check-input" type="checkbox" value="" id="check_discovery_enchantment" meds-on-input="update-display">
+                                                    <label class="form-check-label ms-1" for="check_discovery_enchantment">No ItemEnchantment (discovery card)</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!--Dynamic X damage for enchantments-->
+                                    <div class="row gx-4 gy-2 mb-2 show-group-item">
+                                        <div class="col col-12 col-lg-4">
+                                            <div class="input-group flex-nowrap">
+                                                <span class="input-group-text">Damage Target 2</span>
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="DamageTypeLazy" id="select_damagetotargettype2" meds-on-input="update-display"></select>
+                                                    <label for="select_damagetotargettype2" class="fw-6">Type</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <input type="number" class="form-control" id="amount_damagetotarget2" min="0" max="99" step="1" value="0" meds-on-input="update-display">
+                                                    <label for="amount_damagetotarget2" class="fw-6">Amount</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col col-12 col-lg-4">
+                                            <div class="input-group flex-nowrap">
+                                                <span class="input-group-text">X Aura/Curse</span>
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="Aura, Curse" id="select_dttx_auracurse" meds-on-input="update-display">
+                                                        <option selected="selected" value="">None</option>
+                                                    </select>
+                                                    <label for="select_dttx_auracurse" class="fw-6">Aura/Curse</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col col-12 col-lg-4">
+                                            <div class="input-group flex-nowrap">
+                                                <span class="input-group-text">Damage X 1</span>
+                                                <div class="input-group-text meds-text-bg-darker">
+                                                    <input class="form-check-input" type="checkbox" value="" id="check_dttsv1_use" meds-on-input="update-display">
+                                                    <label class="form-check-label ms-1" for="check_dttsv1_use">Use</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="SpecialValueModifierName" id="select_dttsv1_name" meds-on-input="update-display"></select>
+                                                    <label for="select_dttsv1_name" class="fw-6">Source</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <input type="number" class="form-control" id="amount_dttsv1_multiplier" min="0" max="10" step="0.05" value="0" meds-on-input="update-display">
+                                                    <label for="amount_dttsv1_multiplier" class="fw-6">Multiplier</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col col-12 col-lg-4">
+                                            <div class="input-group flex-nowrap">
+                                                <span class="input-group-text">Damage X 2</span>
+                                                <div class="input-group-text meds-text-bg-darker">
+                                                    <input class="form-check-input" type="checkbox" value="" id="check_dttsv2_use" meds-on-input="update-display">
+                                                    <label class="form-check-label ms-1" for="check_dttsv2_use">Use</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="SpecialValueModifierName" id="select_dttsv2_name" meds-on-input="update-display"></select>
+                                                    <label for="select_dttsv2_name" class="fw-6">Source</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <input type="number" class="form-control" id="amount_dttsv2_multiplier" min="0" max="10" step="0.05" value="0" meds-on-input="update-display">
+                                                    <label for="amount_dttsv2_multiplier" class="fw-6">Multiplier</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <!--Apply aura/curse-->
                                     <div class="row gx-4 gy-2 show-group-item">
                                         <div class="col col-12 col-xl-6">
@@ -1375,7 +1448,7 @@
                         </div>
 
                         <!--Draw, Look, Discard & Discover-->
-                        <div class="accordion-item show-group-card">
+                        <div id="accordion-item-draw-discard-discover" class="accordion-item show-group-card">
                             <h2 class="accordion-header">
                                 <button class="accordion-button fw-6" type="button" data-bs-toggle="collapse" data-bs-target="#accordion-draw-discard-discover">
                                     Draw, Look, Discard &amp; Discover
@@ -2061,9 +2134,9 @@
                             <div id="accordion-x-equals" class="accordion-collapse collapse show" style="border-bottom-style: solid !important;">
                                 <div class="accordion-body">
                                     <div class="">
-                                        Look, this section sucks ass. It is temporary, and will be integrated above... Soon™
+                                        Legacy X slots are kept here for compatibility. SpecialValue2 was the second X source in older game versions; vanilla descriptions never printed its "X equals" note, so it is configured separately.
                                     </div>
-                                    <div class="i mb-2 text-end">...If I ever work out how the fuck SpecialValue2 interacts with cards :‘D</div>
+                                    <div class="i mb-2 text-end">New cards should use one X source per effect instead.</div>
                                     <div class="input-group mb-2 mw-750">
                                         <span class="input-group-text" style="min-width: 180px;">Special Value 1</span>
                                         <div class="form-floating">

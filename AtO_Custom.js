@@ -296,7 +296,11 @@ const defaultItem = {
 	"DamagePercentBonusValue2": 0,
 	"DamagePercentBonusValue3": 0,
 	"DamageToTarget": 0,
+	"DamageToTarget2": 0,
 	"DamageToTargetType": "None",
+	"DamageToTargetType2": "None",
+	"DttSpecialValues1": { "Use": false, "Name": "AuracurseSetCharges", "Multiplier": 0 },
+	"DttSpecialValues2": { "Use": false, "Name": "AuracurseSetCharges", "Multiplier": 0 },
 	"DestroyAfterUse": false,
 	"DestroyAfterUses": 0,
 	"DestroyEndOfTurn": false,
@@ -351,12 +355,59 @@ const defaultItem = {
 };
 // 1.7.6 导出的 Item/ItemEnchantment JSON 字段可能显式为 null；
 // Object.assign 不会覆盖 null，需按 defaultItem 的类型规范成默认值。
+function parseFloatNoNaN(value) {
+    var n = parseFloat(value);
+    return isNaN(n) ? 0 : n;
+}
+
+function normalizeItemSpecialValues(obj) {
+    var defaults = { "Use": false, "Name": "AuracurseSetCharges", "Multiplier": 0 };
+    var merged = Object.assign({}, defaults, obj || {});
+    var name = String(merged.Name || defaults.Name);
+    if (!Enums.SpecialValueModifierName || !Object.prototype.hasOwnProperty.call(Enums.SpecialValueModifierName, name)) {
+        name = defaults.Name;
+    }
+    return {
+        "Use": merged.Use === true,
+        "Name": name,
+        "Multiplier": parseFloatNoNaN(merged.Multiplier)
+    };
+}
+
 function normalizeItemObj(obj) {
     var merged = Object.assign({}, defaultItem, obj || {});
     Object.keys(defaultItem).forEach(function (k) {
         if (merged[k] == null) merged[k] = defaultItem[k];
     });
+    merged.DttSpecialValues1 = normalizeItemSpecialValues(merged.DttSpecialValues1);
+    merged.DttSpecialValues2 = normalizeItemSpecialValues(merged.DttSpecialValues2);
     return merged;
+}
+
+function itemSpecialValuesFromFields(prefix) {
+    return {
+        "Use": $("#check_" + prefix + "_use").is(':checked'),
+        "Name": $("#select_" + prefix + "_name").val(),
+        "Multiplier": parseFloatNoNaN($("#amount_" + prefix + "_multiplier").val())
+    };
+}
+
+function dttXUsesAura(sv) {
+    return !!(sv && sv.Use && (sv.Name === "AuracurseSetCharges" || sv.Name === "AuraCurseYours"));
+}
+
+function itemXNeedsAura() {
+    return dttXUsesAura(itemSpecialValuesFromFields("dttsv1")) ||
+           dttXUsesAura(itemSpecialValuesFromFields("dttsv2"));
+}
+
+function isDiscoveryEnchantment() {
+    return $("#check_discovery_enchantment").is(':checked');
+}
+
+function bumpItemSpecialValueMultiplier(sv, delta) {
+    if (!sv || !sv.Use || !(sv.Multiplier > 0)) return;
+    sv.Multiplier = Math.round((sv.Multiplier + delta) * 100) / 100;
 }
 
 
@@ -578,6 +629,12 @@ const Enums = Object.freeze({
         MissingHealthTarget: "Target’s Missing Health",
         DiscardedCards: "Cards Discarded By This",
         VanishedCards: "Cards Vanished By This"
+    },
+    SpecialValueModifierName: {
+        RuneCharges: "Rune Charges",
+        DamageDealt: "Damage Dealt",
+        AuracurseSetCharges: "Target Aura/Curse Charges",
+        AuraCurseYours: "Your Aura/Curse Charges"
     },
     DamageType: {
         None: "None",
@@ -10209,6 +10266,8 @@ $(document).ready(function () {
                 if (itemC.DamageToTarget > 0) {
                     itemC.DamageToTarget += 1;
                 };
+                bumpItemSpecialValueMultiplier(itemC.DttSpecialValues1, 0.05);
+                bumpItemSpecialValueMultiplier(itemC.DttSpecialValues2, 0.05);
                 if (itemC.HealQuantity > 0) {
                     itemC.HealQuantity += 1;
                 };
@@ -10277,6 +10336,10 @@ $(document).ready(function () {
                     itemA.DamageToTarget += 1;
                     itemB.DamageToTarget += 2;
                 };
+                bumpItemSpecialValueMultiplier(itemA.DttSpecialValues1, 0.05);
+                bumpItemSpecialValueMultiplier(itemB.DttSpecialValues1, 0.10);
+                bumpItemSpecialValueMultiplier(itemA.DttSpecialValues2, 0.05);
+                bumpItemSpecialValueMultiplier(itemB.DttSpecialValues2, 0.10);
                 if (itemA.HealQuantity > 0) {
                     itemA.HealQuantity += 1;
                     itemB.HealQuantity += 2;
@@ -10482,6 +10545,10 @@ function cardObject2Fields(card) {
     } else if (card.ItemEnchantment.length > 0) {
         itemObj = normalizeItemObj(JSON.parse(card.ItemEnchantment));
     };
+    // Enchant Weapons style cards have no ItemEnchantment and discover cards instead.
+    $("#check_discovery_enchantment").prop('checked',
+        !card.ItemEnchantment && !card.Item && card.AddCard > 0 &&
+        (card.CardType === "Enchantment" || (card.CardTypeAux || []).includes("Enchantment")));
     cardTypes = [];
     if (card.CardClass === "Item") {
         $("#select_card_class").val(card.CardType);
@@ -10633,6 +10700,15 @@ function cardObject2Fields(card) {
     $("#select_modifieddamagetype").val(itemObj.ModifiedDamageType);
     $("#select_damagetotargettype").val(itemObj.DamageToTargetType);
     $("#amount_damagetotarget").val(itemObj.DamageToTarget);
+    $("#select_damagetotargettype2").val(itemObj.DamageToTargetType2 || "None");
+    $("#amount_damagetotarget2").val(itemObj.DamageToTarget2 || 0);
+    $("#check_dttsv1_use").prop("checked", itemObj.DttSpecialValues1.Use);
+    $("#select_dttsv1_name").val(itemObj.DttSpecialValues1.Name);
+    $("#amount_dttsv1_multiplier").val(itemObj.DttSpecialValues1.Multiplier);
+    $("#check_dttsv2_use").prop("checked", itemObj.DttSpecialValues2.Use);
+    $("#select_dttsv2_name").val(itemObj.DttSpecialValues2.Name);
+    $("#amount_dttsv2_multiplier").val(itemObj.DttSpecialValues2.Multiplier);
+    $("#select_dttx_auracurse").val(itemObj.AuraCurseSetted || "");
     $("#check_dttmultiplybyenergyused").prop("checked", itemObj.DTTMultiplyByEnergyUsed);
     $("#select_damageflatbonus").val(itemObj.DamageFlatBonus);
     $("#amount_damageflatbonusvalue").val(itemObj.DamageFlatBonusValue);
@@ -10985,6 +11061,76 @@ function cardObject2Fields(card) {
     $("#text_sku").val(card.Sku);
 };
 
+function syncDrawDiscoverFields() {
+    $("#text_discard_card_type").val(discardCardTypes.length === 0 ? "Any" : discardCardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
+    localizeReadonlySummary("#text_discard_card_type");
+    if (discardCardTypes.indexOf($.trim($("#select_discard_card_type option:selected").val())) === -1) {
+        $("#btn_discard_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
+        $("#btn_discard_card_type_add").removeClass("btn-danger");
+        $("#btn_discard_card_type_add").addClass("btn-success");
+    } else {
+        $("#btn_discard_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
+        $("#btn_discard_card_type_add").removeClass("btn-success");
+        $("#btn_discard_card_type_add").addClass("btn-danger");
+    };
+    if ($("#amount_discard_cards").val() == 0) {
+        $("#col_discard_card_type").addClass("visually-hidden");
+        $("#col_discard_card_type_add").addClass("visually-hidden");
+    } else {
+        $("#col_discard_card_type.visually-hidden").removeClass("visually-hidden");
+        $("#col_discard_card_type_add.visually-hidden").removeClass("visually-hidden");
+    };
+    $("#text_add_card_type").val(addCardTypes.length === 0 ? "Any" : addCardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
+    localizeReadonlySummary("#text_add_card_type");
+    if (addCardTypes.indexOf($.trim($("#select_add_card_type option:selected").val())) === -1) {
+        $("#btn_add_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
+        $("#btn_add_card_type_add").removeClass("btn-danger");
+        $("#btn_add_card_type_add").addClass("btn-success");
+    } else {
+        $("#btn_add_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
+        $("#btn_add_card_type_add").removeClass("btn-success");
+        $("#btn_add_card_type_add").addClass("btn-danger");
+    };
+    $("#text_add_card_list").val(addCardList.length === 0 ? "" : addCardList.join(', '));
+    if (addCardList.indexOf($.trim($("#select_add_card_list_add").val()).toLowerCase()) === -1) {
+        $("#btn_add_card_list_add").html(`<i class="bi bi-plus-lg"></i>`);
+        $("#btn_add_card_list_add").removeClass("btn-danger");
+        $("#btn_add_card_list_add").addClass("btn-success");
+    } else {
+        $("#btn_add_card_list_add").html(`<i class="bi bi-x-lg"></i>`);
+        $("#btn_add_card_list_add").removeClass("btn-success");
+        $("#btn_add_card_list_add").addClass("btn-danger");
+    };
+    if ($("#amount_add_cards").val() == 0) {
+        $("#show_add_cards_choose").addClass("visually-hidden");
+        $("#show_discover_what").addClass("visually-hidden");
+        $("#amount_add_cards").addClass("b-r-6");
+        $("#show_discover_cost").addClass("visually-hidden");
+        $("#show_discover_where").addClass("visually-hidden");
+        $("#show_discover_card_type").addClass("visually-hidden");
+        $("#show_discover_card_type_add").addClass("visually-hidden");
+        $("#show_discover_card_list").addClass("visually-hidden");
+        $("#show_discover_card_list_add").addClass("visually-hidden");
+    } else {
+        if ($("#select_discover_what").val() === "type") {
+            $("#show_discover_card_type.visually-hidden").removeClass("visually-hidden");
+            $("#show_discover_card_type_add.visually-hidden").removeClass("visually-hidden");
+            $("#show_discover_card_list").addClass("visually-hidden");
+            $("#show_discover_card_list_add").addClass("visually-hidden");
+        } else {
+            $("#show_discover_card_list.visually-hidden").removeClass("visually-hidden");
+            $("#show_discover_card_list_add.visually-hidden").removeClass("visually-hidden");
+            $("#show_discover_card_type").addClass("visually-hidden");
+            $("#show_discover_card_type_add").addClass("visually-hidden");
+        };
+        $("#show_add_cards_choose.visually-hidden").removeClass("visually-hidden");
+        $("#show_discover_what.visually-hidden").removeClass("visually-hidden");
+        $("#amount_add_cards.b-r-6").removeClass("b-r-6");
+        $("#show_discover_cost.visually-hidden").removeClass("visually-hidden");
+        $("#show_discover_where.visually-hidden").removeClass("visually-hidden");
+    };
+}
+
 async function updateDisplay() {
     // console.log($("#select_card_class").val());
     if ($("#select_card_upgraded").val() === "No") {
@@ -11004,6 +11150,23 @@ async function updateDisplay() {
     };
     if (["Weapon", "Armor", "Jewelry", "Accesory", "Pet"].includes($("#select_card_class").val()) || cardTypes.includes("Enchantment")) {
         $(".show-group-card").addClass("visually-hidden");
+        // Enchantment cards can also carry card-level effects (e.g. Enchant Weapons discovers enchantments).
+        if (cardTypes.includes("Enchantment")) {
+            $("#accordion-item-draw-discard-discover.visually-hidden").removeClass("visually-hidden");
+            $("#row_discovery_enchantment.visually-hidden").removeClass("visually-hidden");
+            // Discovery enchantments are card-level effects, so the normal Vanish
+            // checkbox must stay available; consumption is opt-in, not forced.
+            $("#check_vanish").prop('disabled', false);
+            if (isDiscoveryEnchantment()) {
+                $("#col_vanish.visually-hidden").removeClass("visually-hidden");
+            } else {
+                $("#col_vanish").addClass("visually-hidden");
+            };
+        } else {
+            $("#row_discovery_enchantment").addClass("visually-hidden");
+            $("#check_discovery_enchantment").prop('checked', false);
+        };
+        syncDrawDiscoverFields();
         $(".show-group-item.visually-hidden").removeClass("visually-hidden");
         if (localStorage.getItem("settings_advanced") == "true") {
             $("#show_advanced.visually-hidden").removeClass("visually-hidden");
@@ -11238,73 +11401,7 @@ async function updateDisplay() {
             $("#btn_card_type_add").removeClass("btn-success");
             $("#btn_card_type_add").addClass("btn-danger");
         };
-        $("#text_discard_card_type").val(discardCardTypes.length === 0 ? "Any" : discardCardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
-        localizeReadonlySummary("#text_discard_card_type");
-        if (discardCardTypes.indexOf($.trim($("#select_discard_card_type option:selected").val())) === -1) {
-            $("#btn_discard_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
-            $("#btn_discard_card_type_add").removeClass("btn-danger");
-            $("#btn_discard_card_type_add").addClass("btn-success");
-        } else {
-            $("#btn_discard_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
-            $("#btn_discard_card_type_add").removeClass("btn-success");
-            $("#btn_discard_card_type_add").addClass("btn-danger");
-        };
-        if ($("#amount_discard_cards").val() == 0) {
-            $("#col_discard_card_type").addClass("visually-hidden");
-            $("#col_discard_card_type_add").addClass("visually-hidden");
-        } else {
-            $("#col_discard_card_type.visually-hidden").removeClass("visually-hidden");
-            $("#col_discard_card_type_add.visually-hidden").removeClass("visually-hidden");
-        };
-        $("#text_add_card_type").val(addCardTypes.length === 0 ? "Any" : addCardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
-        localizeReadonlySummary("#text_add_card_type");
-        if (addCardTypes.indexOf($.trim($("#select_add_card_type option:selected").val())) === -1) {
-            $("#btn_add_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
-            $("#btn_add_card_type_add").removeClass("btn-danger");
-            $("#btn_add_card_type_add").addClass("btn-success");
-        } else {
-            $("#btn_add_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
-            $("#btn_add_card_type_add").removeClass("btn-success");
-            $("#btn_add_card_type_add").addClass("btn-danger");
-        };
-        $("#text_add_card_list").val(addCardList.length === 0 ? "" : addCardList.join(', '));
-        if (addCardList.indexOf($.trim($("#select_add_card_list_add").val()).toLowerCase()) === -1) {
-            $("#btn_add_card_list_add").html(`<i class="bi bi-plus-lg"></i>`);
-            $("#btn_add_card_list_add").removeClass("btn-danger");
-            $("#btn_add_card_list_add").addClass("btn-success");
-        } else {
-            $("#btn_add_card_list_add").html(`<i class="bi bi-x-lg"></i>`);
-            $("#btn_add_card_list_add").removeClass("btn-success");
-            $("#btn_add_card_list_add").addClass("btn-danger");
-        };
-        if ($("#amount_add_cards").val() == 0) {
-            $("#show_add_cards_choose").addClass("visually-hidden");
-            $("#show_discover_what").addClass("visually-hidden");
-            $("#amount_add_cards").addClass("b-r-6");
-            $("#show_discover_cost").addClass("visually-hidden");
-            $("#show_discover_where").addClass("visually-hidden");
-            $("#show_discover_card_type").addClass("visually-hidden");
-            $("#show_discover_card_type_add").addClass("visually-hidden");
-            $("#show_discover_card_list").addClass("visually-hidden");
-            $("#show_discover_card_list_add").addClass("visually-hidden");
-        } else {
-            if ($("#select_discover_what").val() === "type") {
-                $("#show_discover_card_type.visually-hidden").removeClass("visually-hidden");
-                $("#show_discover_card_type_add.visually-hidden").removeClass("visually-hidden");
-                $("#show_discover_card_list").addClass("visually-hidden");
-                $("#show_discover_card_list_add").addClass("visually-hidden");
-            } else {
-                $("#show_discover_card_list.visually-hidden").removeClass("visually-hidden");
-                $("#show_discover_card_list_add.visually-hidden").removeClass("visually-hidden");
-                $("#show_discover_card_type").addClass("visually-hidden");
-                $("#show_discover_card_type_add").addClass("visually-hidden");
-            };
-            $("#show_add_cards_choose.visually-hidden").removeClass("visually-hidden");
-            $("#show_discover_what.visually-hidden").removeClass("visually-hidden");
-            $("#amount_add_cards.b-r-6").removeClass("b-r-6");
-            $("#show_discover_cost.visually-hidden").removeClass("visually-hidden");
-            $("#show_discover_where.visually-hidden").removeClass("visually-hidden");
-        };
+        syncDrawDiscoverFields();
 
         if ($("#select_card_class").val() == "Monster") {
             $("#select_target_position option[value='Anywhere']").remove();
@@ -12043,12 +12140,29 @@ async function generateCardSVG(card) {
             };
 
             // deal damage
-            if (cardItem.DamageToTarget > 0 && cardItem.DamageToTargetType !== "None") {
+            var dttX1 = !!(cardItem.DttSpecialValues1 && cardItem.DttSpecialValues1.Use);
+            var dttX2 = !!(cardItem.DttSpecialValues2 && cardItem.DttSpecialValues2.Use);
+            if ((cardItem.DamageToTarget > 0 || dttX1) && cardItem.DamageToTargetType !== "None") {
+                var dmg1 = dttX1 ? "X" : cardItem.DamageToTarget;
                 if (cardItem.ItemTarget == "Self") {
-                    sufferText += `<span style="color: var(--meds-color-damage);">` + cardItem.DamageToTarget + `</span>` + inlineIconHTML(cardItem.DamageToTargetType);
+                    sufferText += `<span style="color: var(--meds-color-damage);">` + dmg1 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType);
                 } else {
-                    desc += `<p>Deal&nbsp;<span style="color: var(--meds-color-damage);">` + cardItem.DamageToTarget + `</span>` + inlineIconHTML(cardItem.DamageToTargetType) + `</p>`;
+                    desc += `<p>Deal&nbsp;<span style="color: var(--meds-color-damage);">` + dmg1 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType) + `</p>`;
                 };
+            };
+            if ((cardItem.DamageToTarget2 > 0 || dttX2) && cardItem.DamageToTargetType2 !== "None") {
+                var dmg2 = dttX2 ? "X" : cardItem.DamageToTarget2;
+                if (cardItem.ItemTarget == "Self") {
+                    sufferText += `<span style="color: var(--meds-color-damage);">` + dmg2 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType2);
+                } else {
+                    desc += `<p>Deal&nbsp;<span style="color: var(--meds-color-damage);">` + dmg2 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType2) + `</p>`;
+                };
+            };
+            if (dttX1 || dttX2) {
+                var activeX = dttX1 ? cardItem.DttSpecialValues1 : cardItem.DttSpecialValues2;
+                var xSource = activeX.Name === "AuraCurseYours" ? "your" : (activeX.Name === "RuneCharges" ? "rune" : "target");
+                var xAura = cardItem.AuraCurseSetted ? inlineIconHTML(cardItem.AuraCurseSetted) : "";
+                desc += `<p style="font-size: 70%; line-height: 60%;">(X = ` + xSource + `&nbsp;` + xAura + `&nbsp;x` + activeX.Multiplier + `)</p>`;
             };
             // on activation, apply aura/curse
             if (cardItem.AuraCurseGain1 !== "Null" && cardItem.AuraCurseGainValue1 > 0) {
@@ -13128,6 +13242,7 @@ function inlineIconHTML(iconName) {
 function generateCardObj() {
     var newCard = {};
     var newItem = {};
+    var discoveryEnchantment = isDiscoveryEnchantment();
     newCard.Aura = $("#select_aura1_target").val();
     newCard.Aura2 = $("#select_aura2_target").val();
     newCard.Aura3 = $("#select_aura3_target").val();
@@ -13474,7 +13589,7 @@ function generateCardObj() {
     newCard.PetModel = $("#text_pet_model").val();
     newCard.PetOffset = $("#text_pet_offset").val();
     newCard.PetSize = $("#text_pet_size").val();
-    newCard.Playable = (newCard.CardClass == "Boon" || newCard.CardClass == "Injury") ? false : $("#check_playable").is(':checked');
+    newCard.Playable = discoveryEnchantment || ((newCard.CardClass == "Boon" || newCard.CardClass == "Injury") ? false : $("#check_playable").is(':checked'));
     newCard.PullTarget = parseIntNoNaN($("#amount_pull_target").val());
     newCard.PushTarget = parseIntNoNaN($("#amount_push_target").val());
     newCard.SelfKillHiddenSeconds = parseIntNoNaN($("#amount_self_kill_hidden").val());
@@ -13717,6 +13832,10 @@ function generateCardObj() {
     };
     newItem.DamageToTarget = parseIntNoNaN($("#amount_damagetotarget").val());
     newItem.DamageToTargetType = $("#select_damagetotargettype").val();
+    newItem.DamageToTarget2 = parseIntNoNaN($("#amount_damagetotarget2").val());
+    newItem.DamageToTargetType2 = $("#select_damagetotargettype2").val();
+    newItem.DttSpecialValues1 = itemSpecialValuesFromFields("dttsv1");
+    newItem.DttSpecialValues2 = itemSpecialValuesFromFields("dttsv2");
     newItem.DrawCards = parseIntNoNaN($("#amount_drawcards").val());
     newItem.DropOnly = $("#check_droponly").is(':checked');
     newItem.EffectCasterDelay = parseFloat($("#amount_effect_caster_delay").val());
@@ -13791,7 +13910,7 @@ function generateCardObj() {
             newItem.EmptyHand = true;
             break;
         case "BeginCombat":
-            if ((newItem.AuraCurseGain1 !== "" && newItem.AuraCurseGainValue1 !== 0) || (newItem.AuraCurseGain2 !== "" && newItem.AuraCurseGainValue2 !== 0) || (newItem.AuraCurseGain3 !== "" && newItem.AuraCurseGainValue3 !== 0) || (newItem.AuraCurseGainSelf1 !== "" && newItem.AuraCurseGainSelfValue1 !== 0) || (newItem.AuraCurseGainSelf2 !== "" && newItem.AuraCurseGainSelfValue2 !== 0) || (newItem.CardNum > 0) || (newItem.CostReduceReduction !== 0 && newItem.CardsReduced !== 0) || (newItem.EnergyQuantity !== 0) || (newItem.DrawCards !== 0) || (newItem.ChanceToDispel > 0 && newItem.ChanceToDispelNum !== 0) || (newItem.DamageToTarget > 0 && newItem.DamageToTargetType !== "None") || (newItem.HealQuantity !== 0) || (newItem.HealPercentQuantity !== 0)) {
+            if ((newItem.AuraCurseGain1 !== "" && newItem.AuraCurseGainValue1 !== 0) || (newItem.AuraCurseGain2 !== "" && newItem.AuraCurseGainValue2 !== 0) || (newItem.AuraCurseGain3 !== "" && newItem.AuraCurseGainValue3 !== 0) || (newItem.AuraCurseGainSelf1 !== "" && newItem.AuraCurseGainSelfValue1 !== 0) || (newItem.AuraCurseGainSelf2 !== "" && newItem.AuraCurseGainSelfValue2 !== 0) || (newItem.CardNum > 0) || (newItem.CostReduceReduction !== 0 && newItem.CardsReduced !== 0) || (newItem.EnergyQuantity !== 0) || (newItem.DrawCards !== 0) || (newItem.ChanceToDispel > 0 && newItem.ChanceToDispelNum !== 0) || (newItem.DamageToTarget > 0 && newItem.DamageToTargetType !== "None") || (newItem.DamageToTarget2 > 0 && newItem.DamageToTargetType2 !== "None") || (newItem.DttSpecialValues1.Use && newItem.DamageToTargetType !== "None") || (newItem.DttSpecialValues2.Use && newItem.DamageToTargetType2 !== "None") || (newItem.HealQuantity !== 0) || (newItem.HealPercentQuantity !== 0)) {
                 newItem.Activation = sActivation; 
             } else {
                 newItem.Activation = "PreBeginCombat"; 
@@ -13815,6 +13934,20 @@ function generateCardObj() {
             // PreBeginCombat is used in vanilla for things that don't have an actual effect, just passive stats, but idgaf
             break;
     };
+    // The aura/curse used by an X source is the same ItemData field as the
+    // AuraCurseSet trigger, but that trigger row is hidden for Hitted/Damaged/etc.
+    // Always write it from the dedicated X row so enchantments like Electric Arrow work.
+    if (itemXNeedsAura()) {
+        var dttXAC = $("#select_dttx_auracurse").val();
+        var triggerAC = $("#select_auracursesetted").val();
+        if (dttXAC && dttXAC !== "None") {
+            newItem.AuraCurseSetted = dttXAC;
+        } else if (triggerAC && triggerAC !== "None") {
+            newItem.AuraCurseSetted = triggerAC;
+        } else {
+            newItem.AuraCurseSetted = "";
+        };
+    };
     newItem.NotShowCharacterBonus = (newItem.AuraCurseSetted.length > 0 && newItem.AuraCurseNumForOneEvent > 0);
     // NaN checks?
     Object.keys(newCard).forEach((key) => {
@@ -13828,7 +13961,7 @@ function generateCardObj() {
     itemObj = newItem;
     newCard.Item = "";
     newCard.ItemEnchantment = "";
-    if (Object.entries(newItem).sort().toString() !== Object.entries(defaultItem).sort().toString() && (newCard.CardClass == "Item" || newCard.CardType == "Enchantment" || newCard.CardTypeAux.includes("Enchantment"))) {
+    if (!discoveryEnchantment && Object.entries(newItem).sort().toString() !== Object.entries(defaultItem).sort().toString() && (newCard.CardClass == "Item" || newCard.CardType == "Enchantment" || newCard.CardTypeAux.includes("Enchantment"))) {
         newItem.EffectCaster = $("#select_effect_caster").val();
         newItem.EffectItemOwner = $("#select_effectitemowner").val();
         newItem.EffectTarget = $("#select_effect_target").val();

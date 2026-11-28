@@ -14,6 +14,18 @@
 
 - **创建 / 编辑卡牌与物品**：费用、类型、稀有度、目标、描述、升级变体（A / B / Rare）、附魔、固有/消耗等全部字段
 - **从原版卡起步**：搜索原版 3000+ 张卡牌作为模板，一键带出本体与全部升级版本
+- **附魔动态 X 伤害**：在物品/附魔面板配置 `DttSpecialValues1/2`（目标/自身光环层数等来源与倍率），导出的 JSON 可直接被 Obeliskial Content 识别
+
+### 附魔 X 伤害怎么填
+
+1. 把卡片类型设为 `Enchantment`，触发器按需要选 `Hitted` / `Damaged` 等。
+2. 在新增的 **Damage X 1 / Damage X 2** 区勾选 `Use`，`Source` 选择 `Target Aura/Curse Charges` 或 `Your Aura/Curse Charges`，再填 `Multiplier`。
+3. 在同一个 **X Aura/Curse** 下拉里选择要读哪一层数，例如 `spark`、`wet`、`mark`。这个字段会写成 `AuraCurseSetted`，即使触发器不是 `AuraCurseSet` 也能正确导出。
+4. `Damage Target` 的类型必须选成实际伤害类型（如 `Lightning`），不能是 `None`；否则游戏里不会出现 X 伤害行。
+5. 升级 A/B 时，X 倍率会自动分别 `+0.05 / +0.10`，也可以手动覆盖。
+
+- **附魔卡带发现效果**：附魔类型卡（`Enchantment`）也能配置原版 `Enchant Weapons` 那套 `AddCard / AddCardChoose / AddCardList / AddCardType`，在附魔模式下会显示 **Draw, Look, Discard & Discover** 分区
+  - 勾选 **Discovery Enchantment** 后按 `Enchant Weapons` 模式导出：不写 `ItemEnchantment`、不挂载到人物、`Playable`，由发现字段生成描述；是否消耗由 **Vanish** 复选框决定，不强制勾选。持续性附魔则不要勾选。
 - **实时卡面预览**：卡图、卡框、描述、目标标签即时渲染，所见即所得
 - **卡图选择**：1500+ 张官方卡图，支持中英文搜索；也可以上传自己的卡图
 - **音效 / 特效预览**：试听技能音效、播放技能特效动画
