@@ -297,6 +297,7 @@
   "SoundPreAction": "前置音效",
   "SoundPreActionFemale": "前置音效（女声）",
   "Sound": "音效",
+  "Item Sound": "物品音效",
   "EffectPreAction": "前置特效",
   "EffectCaster": "施法者特效",
   "EffectCasterRepeat": "施法者重复特效",

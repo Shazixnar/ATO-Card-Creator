@@ -9330,6 +9330,15 @@ var customSpriteObjURLs = {}; // { spriteName: blob url } used because we don't 
 // var customSpriteJSON = {}; // { spriteName: blob as string } used to save to localStorage (though I should be using indexedDB, and will shift there post-June)
 var vanillaSprites = {}; // { spriteName: blob object } used because we don't want to save these to localStorage (only limited space!)
 var medsLocks = {};
+// Card fields that are always identical across the base card and its A/B/rare upgrades.
+// Card art already behaves this way; sound and combat VFX belong to the same family, see
+// updateDisplay() where a change to any of them is written through to every version.
+var sharedAVFields = [
+    "Sound", "SoundPreAction", "SoundPreActionFemale",
+    "EffectCastCenter", "EffectCaster", "EffectCasterRepeat", "EffectPreAction",
+    "EffectTarget", "EffectTrail", "EffectTrailAngle", "EffectTrailRepeat",
+    "EffectTrailSpeed", "MoveToCenter", "FlipSprite"
+];
 var duplicateCard = {};
 var hoverCardSVGs = {}; // surely there's a way around this
 
@@ -10773,13 +10782,18 @@ function cardObject2Fields(card) {
     $("#check_acg3multiplybyenergyused").prop("checked", itemObj.ACG3MultiplyByEnergyUsed);
     $("#amount_chancetodispel").val(itemObj.ChanceToDispel);
     $("#amount_chancetodispelnum").val(itemObj.ChanceToDispelNum);
+    // The card's own sound and the item/enchantment sound are two different fields:
+    // CardDataNew.sounds.soundHit vs ItemData.itemSound. They used to share one select,
+    // so loading an enchantment overwrote card.Sound with the (usually empty) item sound
+    // and the exported card ended up silent in game.
+    $("#select_sound").val(card.Sound);
     if (Object.entries(itemObj).sort().toString() !== Object.entries(defaultItem).sort().toString()) {
         $("#select_effect_caster").val(itemObj.EffectCaster);
-        $("#select_sound").val(itemObj.ItemSound);
+        $("#select_itemsound").val(itemObj.ItemSound);
         $("#select_effect_target").val(itemObj.EffectTarget)
     } else {
         $("#select_effect_caster").val(card.EffectCaster);
-        $("#select_sound").val(card.Sound);
+        $("#select_itemsound").val("");
         $("#select_effect_target").val(card.EffectTarget);
     };
     $("#select_effectitemowner").val(itemObj.EffectItemOwner);
@@ -11606,6 +11620,26 @@ async function updateDisplay() {
         };
         if (newRare !== "") {
             newRare.Sprite = cardObj.Sprite;
+        };
+    };
+    // Audio & visual feedback is shared by every upgrade of a card, exactly like the card
+    // art: an upgraded version that keeps the base sprite but silently loses its sound (or
+    // swaps in a different effect) is almost never intended, and it is invisible until you
+    // are in combat. Editing any version writes the changed fields through to the family.
+    for (var avi = 0; avi < sharedAVFields.length; avi++) {
+        var avField = sharedAVFields[avi];
+        if (oldObj[avField] === cardObj[avField]) {
+            continue;
+        };
+        baseCard[avField] = cardObj[avField];
+        if (newA !== "") {
+            newA[avField] = cardObj[avField];
+        };
+        if (newB !== "") {
+            newB[avField] = cardObj[avField];
+        };
+        if (newRare !== "") {
+            newRare[avField] = cardObj[avField];
         };
     };
     if (oldObj.CardClass !== cardObj.CardClass && (!medsLocks.hasOwnProperty(oldObj.BaseCard) || !medsLocks[oldObj.BaseCard].includes("class"))) {
@@ -13966,7 +14000,7 @@ function generateCardObj() {
         newItem.EffectItemOwner = $("#select_effectitemowner").val();
         newItem.EffectTarget = $("#select_effect_target").val();
         newItem.ID = $("#text_id").val().trim();
-        newItem.ItemSound = $("#select_sound").val();
+        newItem.ItemSound = $("#select_itemsound").val();
         //console.log("DIFFERENT!!!!!");
         //console.log(Object.entries(newItem).sort().toString());
         //console.log(Object.entries(defaultItem).sort().toString());

@@ -535,6 +535,7 @@ window.ATO_DICT_DE = {
   "Transfer": "Übertragen",
   "Steal": "Stehlen",
   "Sound": "Sound",
+  "Item Sound": "Gegenstands-Sound",
   "Aura": "Aura",
   "Curse": "Fluch",
   "Heal": "Heilen",
