@@ -90,6 +90,8 @@ const defaultCard = {
     "HealAuraCurseName3": "",
     "HealAuraCurseName4": "",
     "HealAuraCurseSelf": "",
+    "HealAuraCurseSelfPercent": 0,
+    "AuraCurseReduceIncreaseDatas": [],
     "HealCurses": 0,
     "HealEnergyBonus": 0,
     "HealSelf": 0,
@@ -250,8 +252,10 @@ const defaultItem = {
 	"AuraCurseGain3": "",
 	"AuraCurseGainSelf1": "",
 	"AuraCurseGainSelf2": "",
+	"AuraCurseGainSelf3": "",
 	"AuraCurseGainSelfValue1": 0,
 	"AuraCurseGainSelfValue2": 0,
+	"AuraCurseGainSelfValue3": 0,
 	"AuraCurseGainValue1": 0,
 	"AuraCurseGainValue2": 0,
 	"AuraCurseGainValue3": 0,
@@ -259,6 +263,8 @@ const defaultItem = {
 	"AuraCurseImmune2": "",
 	"AuraCurseNumForOneEvent": 0,
 	"AuraCurseSetted": "",
+	"AuraCurseSetted2": "",
+	"AuraCurseSetted3": "",
 	"CardNum": 0,
 	"CardPlace": "Hand",
 	"CardToGain": "",
@@ -339,6 +345,7 @@ const defaultItem = {
 	"Permanent": false,
 	"QuestItem": false,
 	"ReduceHighestCost": false,
+	"ReduceLowestCost": false,
 	"ResistModified1": "None",
 	"ResistModified2": "None",
 	"ResistModified3": "None",
@@ -374,8 +381,16 @@ function normalizeItemSpecialValues(obj) {
     };
 }
 
+const itemFieldNames = new Map(Object.keys(defaultItem).map(key => [key.toLowerCase(), key]));
+
 function normalizeItemObj(obj) {
     var merged = Object.assign({}, defaultItem, obj || {});
+    Object.entries(obj || {}).forEach(function ([name, value]) {
+        const canonical = itemFieldNames.get(name.toLowerCase());
+        if (canonical && canonical !== name && obj[canonical] == null) merged[canonical] = value;
+    });
+    if (obj && obj.DamageToTarget == null) merged.DamageToTarget = obj.DamageToTarget1;
+    if (obj && obj.DamageToTargetType == null) merged.DamageToTargetType = obj.DamageToTargetType1;
     Object.keys(defaultItem).forEach(function (k) {
         if (merged[k] == null) merged[k] = defaultItem[k];
     });
@@ -393,16 +408,24 @@ function itemSpecialValuesFromFields(prefix) {
 }
 
 function dttXUsesAura(sv) {
-    return !!(sv && sv.Use && (sv.Name === "AuracurseSetCharges" || sv.Name === "AuraCurseYours"));
+    return sv?.Use && ["AuracurseSetCharges", "AuraCurseYours", "AuraCurseYoursAddedToBase"].includes(sv.Name);
 }
 
-function itemXNeedsAura() {
-    return dttXUsesAura(itemSpecialValuesFromFields("dttsv1")) ||
-           dttXUsesAura(itemSpecialValuesFromFields("dttsv2"));
+function itemXNeedsAura(item, slot) {
+    return dttXUsesAura(item["AuracurseGain" + slot + "SpecialValue"]) || slot === 1 &&
+        [item.DttSpecialValues1, item.DttSpecialValues2, item.HealQuantitySpecialValue].some(dttXUsesAura);
 }
 
 function isDiscoveryEnchantment() {
     return $("#check_discovery_enchantment").is(':checked');
+}
+
+function hasEnchantmentFields() {
+    return cardTypes.includes("Enchantment") || (cardTypes[0] === "None" && cardObj.CardType === "None" && !!cardObj.ItemEnchantment);
+}
+
+function hasCorruptionItem() {
+    return cardTypes.includes("Corruption") || (cardTypes[0] === "None" && cardObj.CardType === "None" && !!cardObj.Item);
 }
 
 function bumpItemSpecialValueMultiplier(sv, delta) {
@@ -414,7 +437,6 @@ function bumpItemSpecialValueMultiplier(sv, delta) {
 // I think if I do my enums like this I can do language selection later? .: key is actual JSON-read value, value is lang-based?
 const Enums = Object.freeze({
     Aura: {
-        buffer: "Buffer",
         bless: "Bless",
         block: "Block",
         buffer: "Buffer",
@@ -426,19 +448,42 @@ const Enums = Object.freeze({
         furnace: "Furnace",
         fury: "Fury",
         haste: "Haste",
+        infuse: "Infuse",
         inspire: "Inspire",
         insulate: "Insulate",
         invulnerable: "Invulnerable",
+        invulnerableunremovable: "Invulnerable (unremovable)",
+        luckyscarab: "Lucky Scarab",
         mitigate: "Mitigate",
         powerful: "Powerful",
         regeneration: "Regeneration",
         reinforce: "Reinforce",
+        bluntresist: "Blunt Resist",
+        coldresist: "Cold Resist",
+        fireresist: "Fire Resist",
+        holyresist: "Holy Resist",
+        lightningresist: "Lightning Resist",
+        mindresist: "Mind Resist",
+        piercingresist: "Piercing Resist",
+        shadowresist: "Shadow Resist",
+        slashresist: "Slashing Resist",
+        resonance: "Resonance",
+        runeblue: "Blue Rune",
+        runegreen: "Green Rune",
+        runered: "Red Rune",
         sharp: "Sharp",
         shield: "Shield",
+        spellsword: "Spellsword",
+        stanza: "Stanza",
+        stanzaenemyi: "Enemy Stanza I",
+        stanzaenemyii: "Enemy Stanza II",
+        stanzaenemyiii: "Enemy Stanza III",
         stanzai: "Stanza I",
         stanzaii: "Stanza II",
         stanzaiii: "Stanza III",
         stealth: "Stealth",
+        stealthbonus: "Stealth Bonus",
+        summon: "Summon",
         taunt: "Taunt",
         thorns: "Thorns",
         vitality: "Vitality",
@@ -454,16 +499,24 @@ const Enums = Object.freeze({
         decay: "Decay",
         disarm: "Disarm",
         doom: "Doom",
+        exhaust: "Exhaust",
+        exposed: "Exposed",
         fatigue: "Fatigue",
         freeze: "Freeze",
         insane: "Insane",
+        leech: "Leech",
         mark: "Mark",
+        paralyze: "Paralyze",
         poison: "Poison",
+        reloading: "Reloading",
+        rust: "Rust",
         sanctify: "Sanctify",
         scourge: "Scourge",
         shackle: "Shackle",
         sight: "Sight",
+        sighthero: "Sight (hero)",
         silence: "Silence",
+        sleep: "Sleep",
         slow: "Slow",
         spark: "Spark",
         stress: "Stress",
@@ -485,6 +538,7 @@ const Enums = Object.freeze({
         Jewelry: "Jewelry",
         Accesory: "Accessory",
         Pet: "Pet",
+        MagicKnight: "Magic Knight",
         Monster: "Monster"/*
         /*Item: "Item",
         MagicKnight: "MagicKnight",
@@ -532,6 +586,8 @@ const Enums = Object.freeze({
         Food: "Food"
     },
     CardTypeFull: {
+        EchoOverpowered: "Echo Spell (overpowered)",
+        EchoEconomy: "Echo Spell (economy)",
         Melee_Attack: "Melee Attack",
         Ranged_Attack: "Ranged Attack",
         // Magic_Attack: "Magic Attack",
@@ -628,7 +684,14 @@ const Enums = Object.freeze({
         MissingHealthYours: "Your Missing Health",
         MissingHealthTarget: "Target’s Missing Health",
         DiscardedCards: "Cards Discarded By This",
-        VanishedCards: "Cards Vanished By This"
+        VanishedCards: "Cards Vanished By This",
+        StacksOfStolenAuras: "Stacks of Stolen Auras",
+        StolenAuras: "Stolen Auras",
+        TransferredCurses: "Transferred Curses",
+        PurgedAuras: "Purged Auras",
+        SacrifiedHealth: "Sacrificed Health",
+        TotalCursesTarget: "Total Curse Charges on Target",
+        CardsPlayedLastTurn: "Cards Played Last Turn"
     },
     SpecialValueModifierName: {
         RuneCharges: "Rune Charges",
@@ -1500,6 +1563,8 @@ const Enums = Object.freeze({
     },
     ItemTarget: {
         "Self": "Self",
+        "None": "None",
+        "LowestBlockHero": "Hero with least Block",
         "RandomHero": "Random Hero",
         "RandomEnemy": "Random Enemy",
         "AllHero": "All Heroes",
@@ -1540,6 +1605,20 @@ const Enums = Object.freeze({
         "Heal": "Heals Ally",
         "Healed": "Healed by Ally",
         "AuraCurseSet": "Applies Aura/Curse...",
+        "CurseSet": "Applies a curse",
+        "CombatCorruptionBeginRound": "Combat corruption round start",
+        "OnLeechExplosion": "Leech explosion",
+        "CharacterKilled": "Character killed",
+        "CastFightCard": "Combat card played",
+        "BlockReachedZero": "Block depleted",
+        "AfterDealCards": "After dealing cards",
+        "PhysicalDamaged": "Physical damage taken",
+        "ElementalDamaged": "Elemental damage taken",
+        "MysticalDamaged": "Mystical damage taken",
+        "Manual": "Manual activation",
+        "Overhealed": "Overhealed",
+        "PetActivatedAuto": "Automatic pet activation",
+        "EchoSpellCastFinish": "After casting an Echo Spell",
         // "CharacterAssign": "CharacterAssign (??)",
         "Damage": "Damages Enemy",
         "Damaged": "Damaged by Enemy",
@@ -1559,6 +1638,15 @@ const Enums = Object.freeze({
         // "CharacterKilled": "CharacterKilled (??)"
     }
 });
+const vanillaAssets = window.ATO_VANILLA_ASSETS;
+const advancedEffects = window.ATO_EFFECTS;
+advancedEffects.extendEnums(Enums);
+Object.entries(vanillaAssets.options).forEach(function ([group, names]) {
+    names.forEach(function (name) {
+        if (!Object.hasOwn(Enums[group], name)) Enums[group][name] = name;
+    });
+});
+
 const vanillaCardList = {
     "No": {
         "!!a": "a",
@@ -9312,6 +9400,10 @@ const vanillaCardList = {
 // 当前阶段以纯英文卡名为准：vanillaCardList 的 value 已是官方英文卡名。
 // 中文译名适配留到最后统一处理，届时再按需在此按语言覆盖显示文本。
 
+for (const [id, [tier, name]] of Object.entries(window.ATO_GAME_DATA.catalog)) {
+    for (const group of Object.values(vanillaCardList)) delete group[id];
+    vanillaCardList[tier][id] = name;
+}
 var vanillaCards = {};
 
 var cardTypes = [];
@@ -9357,6 +9449,7 @@ $(window).on("resize", function () {
 
 $(document).ready(function () {
     document.title = "AtO Custom Content";
+    advancedEffects.init();
     $("select[meds-select-enums]").each(function () {
         var select = $(this);
         $(this).attr("meds-select-enums").split(", ").forEach(function (en) {
@@ -9968,60 +10061,49 @@ $(document).ready(function () {
         placement: 'bottom'
     });
     $("#btn_menu_download").on('inserted.bs.popover', function () {
-        $("#btn_download_this").on('click', function () {
+        $("#btn_download_this").on('click', async function () {
             atoExportLog.reset();
             var exportName = $("#text_id").val() || "(no id)";
             atoExportLog.info("开始导出当前卡牌：" + exportName);
             var zip = new JSZip();
-            zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file($("#text_id").val() + ".json", JSON.stringify(cardObj, null, 4));
-            if (vanillaSprites.hasOwnProperty(cardObj.Sprite)) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(cardObj.Sprite + ".png", vanillaSprites[cardObj.Sprite]);
-                atoExportLog.info("已加入原版卡图：" + cardObj.Sprite);
-            } else if (customSprites.hasOwnProperty(cardObj.Sprite)) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(cardObj.Sprite + ".png", customSprites[cardObj.Sprite]);
-                atoExportLog.info("已加入自定义卡图：" + cardObj.Sprite);
-            } else {
-                atoExportLog.info("未找到卡图，仅导出 JSON：" + cardObj.Sprite);
-            };
+            zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file($("#text_id").val() + ".json", JSON.stringify(cardExportSnapshot(cardObj), null, 4));
+            await addSpriteToZip(zip, cardObj.Sprite);
             zip.generateAsync({ type: "blob", onUpdate: function (meta) { atoExportLog.progress("当前卡牌 ZIP 生成", meta.percent); } }).then(function (content) {
-                saveAs(content, $("#text_id").val() + ".zip");
+                saveAs(content, exportName + ".zip");
                 atoExportLog.info("导出完成：" + exportName + ".zip（" + content.size + " 字节）");
             }).catch(function (err) {
                 atoExportLog.error("导出失败：" + err);
             });
             $("#btn_menu_download").popover("hide");
         });
-        $("#btn_download_upgrades").on('click', function () {
+        $("#btn_download_upgrades").on('click', async function () {
             atoExportLog.reset();
             var zip = new JSZip();
             // zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file($("#text_id").val() + ".json", JSON.stringify(cardObj, null, 4));
             var baseCard = customCards.hasOwnProperty(cardObj.BaseCard) ? customCards[cardObj.BaseCard] : cardObj;
             atoExportLog.info("开始导出卡牌及升级版：" + baseCard.ID);
-            zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.ID + ".json", JSON.stringify(baseCard, null, 4));
-            var spriteBlob = getSpriteBlob(baseCard.Sprite);
-            if (spriteBlob != "failure") { zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(baseCard.Sprite + ".png", spriteBlob); }
+            zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.ID + ".json", JSON.stringify(cardExportSnapshot(baseCard), null, 4));
+            const sprites = new Set([baseCard.Sprite]);
             var addedUpgrades = 0;
             if (baseCard.UpgradesTo1.length > 0 && customCards.hasOwnProperty(baseCard.UpgradesTo1)) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesTo1 + ".json", JSON.stringify(customCards[baseCard.UpgradesTo1], null, 4));
+                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesTo1 + ".json", JSON.stringify(cardExportSnapshot(customCards[baseCard.UpgradesTo1]), null, 4));
                 atoExportLog.info("已加入升级 A：" + baseCard.UpgradesTo1);
-                spriteBlob = getSpriteBlob(customCards[baseCard.UpgradesTo1].Sprite);
-                if (spriteBlob != "failure") { zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(customCards[baseCard.UpgradesTo1].Sprite + ".png", spriteBlob); }
+                sprites.add(customCards[baseCard.UpgradesTo1].Sprite);
                 addedUpgrades++;
             };
             if (baseCard.UpgradesTo2.length > 0 && customCards.hasOwnProperty(baseCard.UpgradesTo2)) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesTo2 + ".json", JSON.stringify(customCards[baseCard.UpgradesTo2], null, 4));
+                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesTo2 + ".json", JSON.stringify(cardExportSnapshot(customCards[baseCard.UpgradesTo2]), null, 4));
                 atoExportLog.info("已加入升级 B：" + baseCard.UpgradesTo2);
-                spriteBlob = getSpriteBlob(customCards[baseCard.UpgradesTo2].Sprite);
-                if (spriteBlob != "failure") { zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(customCards[baseCard.UpgradesTo2].Sprite + ".png", spriteBlob); }
+                sprites.add(customCards[baseCard.UpgradesTo2].Sprite);
                 addedUpgrades++;
             };
             if (baseCard.UpgradesToRare.length > 0 && customCards.hasOwnProperty(baseCard.UpgradesToRare)) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesToRare + ".json", JSON.stringify(customCards[baseCard.UpgradesToRare], null, 4));
+                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(baseCard.UpgradesToRare + ".json", JSON.stringify(cardExportSnapshot(customCards[baseCard.UpgradesToRare]), null, 4));
                 atoExportLog.info("已加入腐化升级：" + baseCard.UpgradesToRare);
-                spriteBlob = getSpriteBlob(customCards[baseCard.UpgradesToRare].Sprite);
-                if (spriteBlob != "failure") { zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(customCards[baseCard.UpgradesToRare].Sprite + ".png", spriteBlob); }
+                sprites.add(customCards[baseCard.UpgradesToRare].Sprite);
                 addedUpgrades++;
             };
+            await Promise.all(Array.from(sprites, name => addSpriteToZip(zip, name)));
             atoExportLog.info("共 " + (addedUpgrades + 1) + " 张卡牌打包完成，开始生成 ZIP");
             zip.generateAsync({ type: "blob", onUpdate: function (meta) { atoExportLog.progress("卡牌及升级版 ZIP 生成", meta.percent); } }).then(function (content) {
                 saveAs(content, baseCard.ID + "_all.zip");
@@ -10031,28 +10113,26 @@ $(document).ready(function () {
             });
             $("#btn_menu_download").popover("hide");
         });
-        $("#btn_download_all").on('click', function () {
+        $("#btn_download_all").on('click', async function () {
             atoExportLog.reset();
             var zip = new JSZip();
-            var allIDs = Object.keys(customCards);
-            var packed = 0, sprites = 0;
+            var allIDs = Object.keys(customCards).filter(id => id.trim());
+            const spriteNames = new Set();
             atoExportLog.info("开始导出全部卡牌，共 " + allIDs.length + " 张");
-            allIDs.forEach(function (cardID, index) {
-                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(cardID + ".json", JSON.stringify(customCards[cardID], null, 4));
-                var spriteBlob = getSpriteBlob(customCards[cardID].Sprite);
-                if (spriteBlob != "failure") {
-                    zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(customCards[cardID].Sprite + ".png", spriteBlob);
-                    sprites++;
-                }
-                packed++;
-                if (packed % 25 === 0 || packed === allIDs.length) {
-                    atoExportLog.info("已打包 " + packed + "/" + allIDs.length + " 张卡牌（卡图 " + sprites + " 张）：" + cardID);
-                }
+            allIDs.forEach(function (cardID) {
+                zip.folder("Obeliskial_importing").folder("TESTING").folder("card").file(cardID + ".json", JSON.stringify(cardExportSnapshot(customCards[cardID]), null, 4));
+                if (customCards[cardID].Sprite) spriteNames.add(customCards[cardID].Sprite);
             });
+            const names = Array.from(spriteNames);
+            let sprites = 0;
+            for (let start = 0; start < names.length; start += 8) {
+                const added = await Promise.all(names.slice(start, start + 8).map(name => addSpriteToZip(zip, name)));
+                sprites += added.filter(Boolean).length;
+            }
             atoExportLog.info("全部卡牌已加入 ZIP，开始生成文件");
             zip.generateAsync({ type: "blob", onUpdate: function (meta) { atoExportLog.progress("全部卡牌 ZIP 生成", meta.percent); } }).then(function (content) {
                 saveAs(content, "customCards.zip");
-                atoExportLog.info("导出完成：customCards.zip（" + content.size + " 字节，卡牌 " + packed + " 张，卡图 " + sprites + " 张）");
+                atoExportLog.info("导出完成：customCards.zip（" + content.size + " 字节，卡牌 " + allIDs.length + " 张，卡图 " + sprites + " 张）");
             }).catch(function (err) {
                 atoExportLog.error("导出失败：" + err);
             });
@@ -10129,8 +10209,42 @@ $(document).ready(function () {
         $(this).val($(this).val().toLowerCase().replaceAll(" ", ""));
         updateDisplay();
     });
+    $('input[id^="check_sv"]').on('input', function () {
+        if (!this.checked) return;
+        for (const index of [1, 2, 3]) {
+            const other = document.getElementById(this.id.replace(/^check_sv\d/, 'check_sv' + index));
+            if (other && other !== this) other.checked = false;
+        }
+    });
+    $('#select_dispel_self').on('input', function () {
+        if (!this.value || this.value === 'spellsword') $('#amount_dispel_self_percent').val(0);
+    });
+    $('#amount_dispel_self_percent').on('change', function () {
+        this.value = reductionPercent(this.value);
+    });
+    $('#btn_add_status_change').on('click', () => addStatusChange());
+    $('#status_changes').on('input', 'input, select', () => updateDisplay()).on('click', '.status-remove', function () {
+        $(this).closest('.status-change').remove();
+        updateDisplay();
+    });
+    $('#btn_status_increase').on('click', setStatusIncrease);
+    $('#select_status_increase, #select_status_recipient').on('input', function () {
+        const match = selectedStatusIncrease();
+        if (match) $('#amount_status_increase').val(match.percent);
+    });
+    $('#select_auracursesetted, #select_dttx_auracurse').on('input', function () {
+        $('#select_auracursesetted, #select_dttx_auracurse').val(this.value);
+    });
     $('[meds-on-input="update-display"]').on('input', function () { updateDisplay() });
     $('[meds-on-input="update-new-card"]').on('input', function () { getNewCardObjects(); });
+    $('#check_reducehighestcost').on('change', function () {
+        if (this.checked) $('#check_reducelowestcost').prop('checked', false);
+        updateDisplay();
+    });
+    $('#check_reducelowestcost').on('change', function () {
+        if (this.checked) $('#check_reducehighestcost').prop('checked', false);
+        updateDisplay();
+    });
     $("#file_new_card_upload").on('input', function () {
         $("#radio_new_card_upload").prop("checked", true);
         getNewCardObjects();
@@ -10298,7 +10412,7 @@ $(document).ready(function () {
                 };
                 newC.Item = JSON.stringify(itemC);
                 customCards[newC.ID] = newC;
-            } else if (cardTypes.includes("Enchantment")) {
+            } else if (hasEnchantmentFields() && cardObj.ItemEnchantment) {
                 // console.log("ENCH");
                 var newB = Object.assign({}, cardObj);
                 newB.ID = newB.ID + "b";
@@ -10534,13 +10648,153 @@ function spriteDisplayName(key) {
             if (uiLang === "de") {
                 // 德语卡图名取自官方 de_cards（键就是 sprite key）。
                 name = (typeof window.atoSpriteName === "function") ? window.atoSpriteName(key, key) : "";
-            } else if (window.atoZhSprite) {
-                name = window.atoZhSprite(key);
+            } else if (window.atoSpriteName) {
+                name = window.atoSpriteName(key, key);
             };
             if (name && name !== key) return name + ' (' + key + ')';
         }
     } catch (e) { }
     return key;
+}
+
+function reductionPercent(value) {
+    return Math.min(100, Math.max(0, Math.trunc(Number(value) || 0)));
+}
+
+function statusChanges(entries) {
+    if (!Array.isArray(entries)) return [];
+    const result = [];
+    for (const entry of entries) {
+        const name = String(entry?.AuraCurse ?? entry?.auraCurse ?? '').trim().toLowerCase();
+        const amount = Number(entry?.ChargesAmount ?? entry?.chargesAmount);
+        const target = String(entry?.TargetType ?? entry?.targetType ?? 'Self').toLowerCase();
+        if (target !== 'self' && target !== '0') continue;
+        if (!name || name === 'none' || !Number.isInteger(amount) || !amount || Math.abs(amount) > 2147483647) continue;
+        result.push({ AuraCurse: name, ChargesAmount: amount, TargetType: 'Self' });
+    }
+    return result;
+}
+
+function addStatusChange(entry) {
+    const row = document.getElementById('status_change_template').content.firstElementChild.cloneNode(true);
+    const choice = row.querySelector('.status-name');
+    choice.append(...document.getElementById('select_status_increase').cloneNode(true).children);
+    if (entry) {
+        choice.value = entry.AuraCurse;
+        if (!choice.value) choice.add(new Option(entry.AuraCurse, entry.AuraCurse, false, true));
+        row.querySelector('.status-direction').value = Math.sign(entry.ChargesAmount);
+        row.querySelector('.status-amount').value = Math.abs(entry.ChargesAmount);
+    }
+    document.getElementById('status_changes').append(row);
+    if (!entry) choice.focus();
+}
+
+function statusFormulaSlots() {
+    return [1, 2, 3].map(index => ({
+        index,
+        type: $('#select_sv' + index).val() || 'None',
+        name: $('#select_sv' + index + '_aura').val(),
+        percent: Number($('#amount_sv' + index + '_modifier').val()),
+        bindings: [...document.querySelectorAll(`input[id^="check_sv${index}_"]:checked`)]
+    }));
+}
+
+function statusEffectSlots() {
+    const slots = [];
+    for (const kind of ['aura', 'curse']) {
+        for (const index of [1, 2, 3]) {
+            const key = kind + index;
+            slots.push({
+                key, kind, effect: kind + (index === 1 ? '' : index),
+                self: $('#select_' + key + '_self').val(), target: $('#select_' + key + '_target').val(),
+                amount: Number($('#amount_' + key + '_target').val())
+            });
+        }
+    }
+    return slots;
+}
+
+function statusIncreases(effects, formulas) {
+    const result = [];
+    const selfCard = $('#select_target_type').val() === 'Self';
+    for (const slot of effects) {
+        if ((!slot.target && !slot.self) || (slot.target && slot.self)) continue;
+        const name = slot.target || slot.self;
+        const recipient = selfCard || slot.self ? 'self' : 'target';
+        const bindings = formulas.filter(formula => formula.bindings.some(box => box.id === `check_sv${formula.index}_${slot.effect}`));
+        if (bindings.length !== 1) continue;
+        const [formula] = bindings;
+        if (formula.name !== name || !(formula.percent > 0)) continue;
+        const own = formula.type === 'AuraCurseYours' && recipient === 'self';
+        const target = formula.type === 'AuraCurseTarget' && slot.target;
+        if (!own && !target) continue;
+        result.push({ name, recipient, slot, formula, percent: formula.percent });
+    }
+    return result;
+}
+
+function selectedStatusIncrease(effects = statusEffectSlots(), formulas = statusFormulaSlots()) {
+    const name = $('#select_status_increase').val();
+    const recipient = $('#select_status_recipient').val();
+    return statusIncreases(effects, formulas).find(entry => entry.name === name && entry.recipient === recipient);
+}
+
+function writeStatusFormula(index, type, name, percent) {
+    $('#select_sv' + index).val(type);
+    $('#select_sv' + index + '_aura').val(name);
+    $('#amount_sv' + index + '_modifier').val(percent);
+}
+
+function setStatusIncrease() {
+    const name = $('#select_status_increase').val();
+    if (!name) return alert('Select an aura or curse.');
+    const input = document.getElementById('amount_status_increase');
+    if (!input.reportValidity()) return;
+    const percent = input.valueAsNumber;
+    const recipient = $('#select_status_recipient').val();
+    const kind = Object.hasOwn(Enums.Aura, name) ? 'aura' : 'curse';
+    const effects = statusEffectSlots();
+    const formulas = statusFormulaSlots();
+    const existing = selectedStatusIncrease(effects, formulas);
+    const slot = existing?.slot || effects.find(entry => entry.kind === kind && !entry.target && !entry.self && !entry.amount &&
+        !formulas.some(formula => formula.bindings.some(box => box.id === `check_sv${formula.index}_${entry.effect}`)));
+    if (!slot) return alert('No free status slot. Existing effects were kept.');
+    const type = existing?.formula.type || (recipient === 'self' ? 'AuraCurseYours' : 'AuraCurseTarget');
+    const formula = existing && (existing.percent === percent || existing.formula.bindings.length === 1) ? existing.formula :
+        formulas.find(entry => entry.type === type && entry.name === name && entry.percent === percent) ||
+        formulas.find(entry => entry.type === 'None' && !entry.name && !entry.percent && !entry.bindings.length);
+    if (!formula) return alert('No free X formula. Existing effects were kept.');
+    if (existing) $('#check_sv' + existing.formula.index + '_' + slot.effect).prop('checked', false);
+    const destination = existing ? (slot.self ? 'self' : 'target') : ($('#select_target_type').val() === 'Self' ? 'target' : recipient);
+    $('#select_' + slot.key + '_' + destination).val(name);
+    writeStatusFormula(formula.index, type, name, percent);
+    $('#check_sv' + formula.index + '_' + slot.effect).prop('checked', true);
+    updateDisplay();
+}
+
+function showStatusIncreases() {
+    const selfCard = $('#select_target_type').val() === 'Self';
+    const recipient = $('#select_status_recipient');
+    if (selfCard || recipient.prop('disabled')) recipient.val(selfCard ? 'self' : 'target');
+    recipient.prop('disabled', selfCard);
+    const list = $('#status_increases').empty();
+    for (const entry of statusIncreases(statusEffectSlots(), statusFormulaSlots())) {
+        const group = $('<div class="btn-group btn-group-sm">').appendTo(list);
+        const label = $('#select_status_increase option').filter(function () { return this.value === entry.name; }).text();
+        const target = $('#select_status_recipient option[value="' + entry.recipient + '"]').text();
+        $('<button type="button" class="btn btn-outline-primary">').text(`${target} · ${label} +${entry.percent}%`).on('click', () => {
+            $('#select_status_increase').val(entry.name);
+            $('#select_status_recipient').val(entry.recipient);
+            $('#amount_status_increase').val(entry.percent).trigger('focus');
+        }).appendTo(group);
+        $('<button type="button" class="btn btn-outline-danger" aria-label="Remove adjustment">×</button>').on('click', () => {
+            $('#select_' + entry.slot.key + (entry.slot.self ? '_self' : '_target')).val('');
+            $('#amount_' + entry.slot.key + '_target').val(0);
+            $('#check_sv' + entry.formula.index + '_' + entry.slot.effect).prop('checked', false);
+            if (entry.formula.bindings.length === 1) writeStatusFormula(entry.formula.index, 'None', '', 0);
+            updateDisplay();
+        }).appendTo(group);
+    }
 }
 
 function cardObject2Fields(card) {
@@ -10619,33 +10873,13 @@ function cardObject2Fields(card) {
     $("#amount_costreducereduction").val(itemObj.CostReduceReduction);
     $("#amount_costreduceenergyrequirement").val(itemObj.CostReduceEnergyRequirement);
     $("#check_reducehighestcost").prop("checked", itemObj.ReduceHighestCost);
+    $("#check_reducelowestcost").prop("checked", itemObj.ReduceLowestCost === true);
     $("#check_costreducepermanent").prop("checked", itemObj.CostReducePermanent);
     $("#amount_energyquantity").val(itemObj.EnergyQuantity);
-    if (itemObj.EmptyHand) {
-        $("#select_activation").val("medsEmptyHand");
-    } else {
-        switch (itemObj.Activation) {
-            case "PreFinishCast":
-            case "FinishFinishCast":
-                $("#select_activation").val("FinishCast");
-                break;
-            case "BeginTurnCardsDealt":
-            case "BeginTurnAboutToDealCards":
-                $("#select_activation").val("BeginTurn");
-                break;
-            case "CorruptionBeginRound":
-                $("#select_activation").val("BeginRound");
-            case "CorruptionCombatStart":
-            case "PreBeginCombat":
-                $("#select_activation").val("BeginCombat");
-                break;
-            default:
-                $("#select_activation").val(itemObj.Activation);
-                break;
-        };
-        // console.log("ACTIVATION: " + itemObj.Activation);
-    };
-    $("#select_auracursesetted").val(itemObj.AuraCurseSetted);
+    $("#select_activation").val(itemObj.EmptyHand ? "medsEmptyHand" : itemObj.Activation);
+    $("#select_auracursesetted").val(itemObj.AuraCurseSetted === "None" ? "" : itemObj.AuraCurseSetted);
+    $("#select_auracursesetted2").val(itemObj.AuraCurseSetted2);
+    $("#select_auracursesetted3").val(itemObj.AuraCurseSetted3);
     $("#amount_auracursenumforoneevent").val(itemObj.AuraCurseNumForOneEvent);
     $("#select_castedcardtype").val(itemObj.CastedCardType);
     $("#amount_lowerorequalpercenthp").val(itemObj.LowerOrEqualPercentHP);
@@ -10662,6 +10896,7 @@ function cardObject2Fields(card) {
     $("#amount_timespercombat").val(itemObj.TimesPerCombat);
     $("#amount_timesperturn").val(itemObj.TimesPerTurn);
     $("#amount_destroyafteruses").val(itemObj.DestroyAfterUses);
+    $("#amount_destroyturns").val(Number(itemObj.DestroyEndOfTurn || itemObj.DestroyStartOfTurn || 1));
     if (itemObj.DestroyEndOfTurn) {
         $("#select_activation_destroy").val("end");
     } else if (itemObj.DestroyStartOfTurn) {
@@ -10771,6 +11006,8 @@ function cardObject2Fields(card) {
     $("#amount_auracursegainselfvalue1").val(itemObj.AuraCurseGainSelfValue1);
     $("#select_auracursegainself2").val(itemObj.AuraCurseGainSelf2);
     $("#amount_auracursegainselfvalue2").val(itemObj.AuraCurseGainSelfValue2);
+    $("#select_auracursegainself3").val(itemObj.AuraCurseGainSelf3);
+    $("#amount_auracursegainselfvalue3").val(itemObj.AuraCurseGainSelfValue3);
     $("#select_auracursegain1").val(itemObj.AuraCurseGain1);
     $("#amount_auracursegainvalue1").val(itemObj.AuraCurseGainValue1);
     $("#check_acg1multiplybyenergyused").prop("checked", itemObj.ACG1MultiplyByEnergyUsed);
@@ -10787,27 +11024,33 @@ function cardObject2Fields(card) {
     // so loading an enchantment overwrote card.Sound with the (usually empty) item sound
     // and the exported card ended up silent in game.
     $("#select_sound").val(card.Sound);
-    if (Object.entries(itemObj).sort().toString() !== Object.entries(defaultItem).sort().toString()) {
-        $("#select_effect_caster").val(itemObj.EffectCaster);
-        $("#select_itemsound").val(itemObj.ItemSound);
-        $("#select_effect_target").val(itemObj.EffectTarget)
-    } else {
-        $("#select_effect_caster").val(card.EffectCaster);
-        $("#select_itemsound").val("");
-        $("#select_effect_target").val(card.EffectTarget);
-    };
+    $("#select_effect_caster").val(card.EffectCaster);
+    $("#select_effect_target").val(card.EffectTarget);
+    $("#select_item_effect_caster").val(itemObj.EffectCaster);
+    $("#select_item_effect_target").val(itemObj.EffectTarget);
+    $("#select_itemsound").val(itemObj.ItemSound);
     $("#select_effectitemowner").val(itemObj.EffectItemOwner);
 
     // card
-    $("#select_aura1_target").val(card.Aura);
-    $("#select_aura2_target").val(card.Aura2);
-    $("#select_aura3_target").val(card.Aura3);
-    $("#amount_aura1_target").val(card.AuraCharges);
-    $("#amount_aura2_target").val(card.AuraCharges2);
-    $("#amount_aura3_target").val(card.AuraCharges3);
-    $("#select_aura1_self").val(card.AuraSelf);
-    $("#select_aura2_self").val(card.AuraSelf2);
-    $("#select_aura3_self").val(card.AuraSelf3);
+    for (const kind of ["Aura", "Curse"]) {
+        const other = kind === "Aura" ? Enums.Curse : Enums.Aura;
+        for (const index of [1, 2, 3]) {
+            const suffix = index === 1 ? "" : index;
+            const control = kind.toLowerCase() + index;
+            $("#amount_" + control + "_target").val(card[kind + "Charges" + suffix]);
+            for (const target of ["target", "self"]) {
+                const id = card[kind + (target === "self" ? "Self" : "") + suffix];
+                const select = document.getElementById("select_" + control + "_" + target);
+                select.querySelector("option[data-imported]")?.remove();
+                if (id && !Object.hasOwn(Enums[kind], id) && Object.hasOwn(other, id)) {
+                    const option = new Option(other[id], id);
+                    option.dataset.imported = "true";
+                    select.add(option);
+                }
+                select.value = id || "";
+            }
+        }
+    }
     if (card.AutoplayDraw == true) {
         $("#select_autoplay").val("start");
     } else if (card.AutoplayEndTurn == true) {
@@ -10816,19 +11059,17 @@ function cardObject2Fields(card) {
         $("#select_autoplay").val("no");
     };
     $("#check_autoplay").prop("checked", card.AutoplayDraw);
-    cardTypes[0] = card.CardType;
-    for (var a = 0; a < card.CardTypeAux.length; a++) {
-        if (!(["Attack", "Spell"].includes(card.CardTypeAux[a]))) { cardTypes[cardTypes.length] = card.CardTypeAux[a]; };
+    cardTypes = [];
+    if (card.CardType) cardTypes.push(card.CardType);
+    const auxCardTypes = Array.isArray(card.CardTypeAux) ? card.CardTypeAux : [];
+    const suppliedTypes = cardTypes.concat(auxCardTypes);
+    const inferredAttack = suppliedTypes.some(type => ["Melee_Attack", "Ranged_Attack"].includes(type));
+    const inferredSpell = suppliedTypes.some(type => ["Song", "Fire_Spell", "Cold_Spell", "Lightning_Spell", "Mind_Spell", "Shadow_Spell", "Holy_Spell", "Curse_Spell", "Healing_Spell"].includes(type));
+    for (var a = 0; a < auxCardTypes.length; a++) {
+        const type = auxCardTypes[a];
+        if (type === "Attack" && inferredAttack || type === "Spell" && inferredSpell) continue;
+        if (type && !cardTypes.includes(type)) cardTypes.push(type);
     };
-    $("#select_curse1_target").val(card.Curse);
-    $("#select_curse2_target").val(card.Curse2);
-    $("#select_curse3_target").val(card.Curse3);
-    $("#amount_curse1_target").val(card.CurseCharges);
-    $("#amount_curse2_target").val(card.CurseCharges2);
-    $("#amount_curse3_target").val(card.CurseCharges3);
-    $("#select_curse1_self").val(card.CurseSelf);
-    $("#select_curse2_self").val(card.CurseSelf2);
-    $("#select_curse3_self").val(card.CurseSelf3);
     $("#amount_damage_1_target").val(card.Damage);
     $("#amount_damage_1_self").val(card.DamageSelf);
     $("#amount_damage_1_sides").val(card.DamageSides);
@@ -10886,7 +11127,14 @@ function cardObject2Fields(card) {
     $("#select_dispel_target2").val(card.HealAuraCurseName2);
     $("#select_dispel_target3").val(card.HealAuraCurseName3);
     $("#select_dispel_target4").val(card.HealAuraCurseName4);
-    $("#select_dispel_self").val(card.HealAuraCurseSelf);
+    $("#select_dispel_self").val(card.HealAuraCurseSelf || '');
+    $("#amount_dispel_self_percent").val(reductionPercent(card.HealAuraCurseSelfPercent)).prop('disabled', !card.HealAuraCurseSelf);
+    $('#status_changes').empty();
+    statusChanges(card.AuraCurseReduceIncreaseDatas).forEach(addStatusChange);
+    $('#select_status_increase').val('');
+    $('#select_status_recipient').val('target');
+    $('#amount_status_increase').val(100);
+    $('#status_increases').empty();
     $("#heal_curses").val(card.HealCurses);
     $("#amount_healing_overcharge").val(card.HealEnergyBonus);
     $("#amount_healing_self").val(card.HealSelf);
@@ -10906,7 +11154,7 @@ function cardObject2Fields(card) {
     $("#select_sound_pre_action_female").val(card.SoundPreActionFemale);
     $("#text_sprite").val(card.Sprite);
     // 同步卡图下拉：若当前卡图不在列表（自定义/上传），临时补一个选项以正确显示。
-    if (card.Sprite && $("#select_sprite_picker option[value='" + card.Sprite.toLowerCase() + "']").length === 0) {
+    if (card.Sprite && !Array.from(document.getElementById("select_sprite_picker").options).some(option => option.value === card.Sprite.toLowerCase())) {
         var pickedName = (typeof spriteDisplayName === "function") ? spriteDisplayName(card.Sprite.toLowerCase()) : card.Sprite;
         $('<option/>', { value: card.Sprite.toLowerCase(), text: pickedName }).appendTo($("#select_sprite_picker"));
     }
@@ -10983,9 +11231,9 @@ function cardObject2Fields(card) {
     $("#check_sv1_heal").prop('checked', card.HealSpecialValue1);
     $("#check_sv2_heal").prop('checked', card.HealSpecialValue2);
     $("#check_sv3_heal").prop('checked', card.HealSpecialValueGlobal);
-    $("#check_sv1_health_loss").prop('checked', card.SelfHealthLossSpecialGlobal);
-    $("#check_sv2_health_loss").prop('checked', card.SelfHealthLossSpecialValue1);
-    $("#check_sv3_health_loss").prop('checked', card.SelfHealthLossSpecialValue2);
+    $("#check_sv1_health_loss").prop('checked', card.SelfHealthLossSpecialValue1);
+    $("#check_sv2_health_loss").prop('checked', card.SelfHealthLossSpecialValue2);
+    $("#check_sv3_health_loss").prop('checked', card.SelfHealthLossSpecialGlobal);
     $("#check_sv3_draw_card").prop('checked', card.DrawCardSpecialValueGlobal);
     $("#check_sv3_energy_recharge").prop('checked', card.EnergyRechargeSpecialValueGlobal);
     $("#select_sv1_aura").val(card.SpecialAuraCurseName1);
@@ -11057,8 +11305,6 @@ function cardObject2Fields(card) {
     $("#check_visible").prop('checked', card.Visible);
     $("#amount_card_number").val(card.CardNumber);
     $("#check_corrupted").prop('checked', card.Corrupted);
-    $("#text_description").val(card.Description);
-    $("#text_description_id").val(card.DescriptionID);
     $("#check_end_turn").prop('checked', card.EndTurn);
     $("#amount_energy_cost_for_show").val(card.EnergyCostForShow);
     $("#amount_energy_reduction_permanent").val(card.EnergyReductionPermanent);
@@ -11073,6 +11319,8 @@ function cardObject2Fields(card) {
     $("#amount_max_in_deck").val(card.MaxInDeck);
     $("#check_only_in_weekly").prop('checked', card.OnlyInWeekly);
     $("#text_sku").val(card.Sku);
+    syncCardTypeSummary();
+    advancedEffects.load(card, itemObj);
 };
 
 function syncDrawDiscoverFields() {
@@ -11162,10 +11410,10 @@ async function updateDisplay() {
         $("#btn_create_upgrades").addClass("visually-hidden");
         $("#select_card_upgraded").addClass("b-r-6");
     };
-    if (["Weapon", "Armor", "Jewelry", "Accesory", "Pet"].includes($("#select_card_class").val()) || cardTypes.includes("Enchantment")) {
+    if (["Weapon", "Armor", "Jewelry", "Accesory", "Pet"].includes($("#select_card_class").val()) || hasEnchantmentFields() || hasCorruptionItem()) {
         $(".show-group-card").addClass("visually-hidden");
         // Enchantment cards can also carry card-level effects (e.g. Enchant Weapons discovers enchantments).
-        if (cardTypes.includes("Enchantment")) {
+        if (hasEnchantmentFields()) {
             $("#accordion-item-draw-discard-discover.visually-hidden").removeClass("visually-hidden");
             $("#row_discovery_enchantment.visually-hidden").removeClass("visually-hidden");
             // Discovery enchantments are card-level effects, so the normal Vanish
@@ -11267,6 +11515,9 @@ async function updateDisplay() {
                 $("#show_timespercombat.visually-hidden").removeClass("visually-hidden");
                 break;
             case "CastCard":
+            case "PreFinishCast":
+            case "FinishFinishCast":
+            case "EchoSpellCastFinish":
             case "FinishCast":
                 $("#show_castedcardtype.visually-hidden").removeClass("visually-hidden");
                 $("#show_timespercombat.visually-hidden").removeClass("visually-hidden");
@@ -11289,6 +11540,9 @@ async function updateDisplay() {
                 break;
             case "Hitted":
             case "Damaged":
+            case "PhysicalDamaged":
+            case "ElementalDamaged":
+            case "MysticalDamaged":
                 $("#show_lowerorequalpercenthp.visually-hidden").removeClass("visually-hidden");
                 $("#show_timespercombat.visually-hidden").removeClass("visually-hidden");
                 $("#show_timesperturn.visually-hidden").removeClass("visually-hidden");
@@ -11298,20 +11552,15 @@ async function updateDisplay() {
             case "BeginCombat":
             case "BeginCombatEnd":
                 break;
+            default:
+                $("#show_timespercombat, #show_timesperturn, .show_item_reducedrawdiscover").removeClass("visually-hidden");
+                break;
         };
-        /*if ($("#select_activation_destroy").val() === "end") {
-            $('[for="amount_destroyafteruses"]').text("How many turns?");
-            $("#show_activation_destroy_uses.visually-hidden").removeClass("visually-hidden");
-        } else if ($("#select_activation_destroy").val() === "start") {
-            $('[for="amount_destroyafteruses"]').text("How many turns?");
-            $("#show_activation_destroy_uses.visually-hidden").removeClass("visually-hidden");
-        } else */
-        if ($("#select_activation_destroy").val() === "afterx") {
-            $('[for="amount_destroyafteruses"]').text("How many uses?");
-            $("#show_activation_destroy_uses.visually-hidden").removeClass("visually-hidden");
-        } else {
-            $("#show_activation_destroy_uses").addClass("visually-hidden");
-        };
+        const duration = $("#select_activation_destroy").val();
+        const timed = duration === "start" || duration === "end";
+        $("#show_activation_destroy_turns").toggleClass("visually-hidden", !timed);
+        $("#show_activation_destroy_uses").toggleClass("visually-hidden", !timed && duration !== "afterx");
+        $('[for="amount_destroyafteruses"]').text(timed ? "Uses (0 = unlimited)" : "How many uses?");
         if ($("#select_activation_roundcycle").val() === "onx") {
             $('label[for="amount_roundcycle"]').text("Which?");
             $("#select_activation_roundcycle.b-r-6").removeClass("b-r-6");
@@ -11325,7 +11574,7 @@ async function updateDisplay() {
             $("#select_activation_roundcycle").addClass("b-r-6");
             $("#show_roundcycle").addClass("visually-hidden");
         };
-        if (cardTypes.includes("Enchantment")) {
+        if (hasEnchantmentFields() || hasCorruptionItem()) {
             $("#col_vanish.visually-hidden").removeClass("visually-hidden");
             $("#col_innate.visually-hidden").removeClass("visually-hidden");
             $("#col_types_1.visually-hidden").removeClass("visually-hidden");
@@ -11334,19 +11583,7 @@ async function updateDisplay() {
             $("#col_cursed").addClass("visually-hidden");
             $("#accordion_group_energy_target.visually-hidden").removeClass("visually-hidden");
             $("#row_repeat").addClass("visually-hidden");
-            $("#text_card_type").val(cardTypes.length === 0 ? "None" : cardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
-            if (cardTypes.includes("Melee_Attack") || cardTypes.includes("Ranged_Attack")) { $("#text_card_type").val($("#text_card_type").val() + ", Attack"); }
-            if (cardTypes.includes("Song") || cardTypes.includes("Fire_Spell") || cardTypes.includes("Cold_Spell") || cardTypes.includes("Lightning_Spell") || cardTypes.includes("Mind_Spell") || cardTypes.includes("Shadow_Spell") || cardTypes.includes("Holy_Spell") || cardTypes.includes("Curse_Spell") || cardTypes.includes("Healing_Spell")) { $("#text_card_type").val($("#text_card_type").val() + ", Spell"); }
-            localizeReadonlySummary("#text_card_type");
-            if (cardTypes.indexOf($.trim($("#select_card_type option:selected").val())) === -1) {
-                $("#btn_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
-                $("#btn_card_type_add").removeClass("btn-danger");
-                $("#btn_card_type_add").addClass("btn-success");
-            } else {
-                $("#btn_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
-                $("#btn_card_type_add").removeClass("btn-success");
-                $("#btn_card_type_add").addClass("btn-danger");
-            };
+            syncCardTypeSummary();
 
             if ($("#select_card_class").val() == "Monster") {
                 $("#select_target_position option[value='Anywhere']").remove();
@@ -11402,19 +11639,7 @@ async function updateDisplay() {
         } else {
             $("#check_vanish").prop("disabled", false);
         };
-        $("#text_card_type").val(cardTypes.length === 0 ? "None" : cardTypes.map(a => (Enums.CardTypeFull.hasOwnProperty(a) ? Enums.CardTypeFull[a] : a)).join(', '));
-        if (cardTypes.includes("Melee_Attack") || cardTypes.includes("Ranged_Attack")) { $("#text_card_type").val($("#text_card_type").val() + ", Attack"); }
-        if (cardTypes.includes("Song") || cardTypes.includes("Fire_Spell") || cardTypes.includes("Cold_Spell") || cardTypes.includes("Lightning_Spell") || cardTypes.includes("Mind_Spell") || cardTypes.includes("Shadow_Spell") || cardTypes.includes("Holy_Spell") || cardTypes.includes("Curse_Spell") || cardTypes.includes("Healing_Spell")) { $("#text_card_type").val($("#text_card_type").val() + ", Spell"); }
-            localizeReadonlySummary("#text_card_type");
-        if (cardTypes.indexOf($.trim($("#select_card_type option:selected").val())) === -1) {
-            $("#btn_card_type_add").html(`<i class="bi bi-plus-lg"></i>`);
-            $("#btn_card_type_add").removeClass("btn-danger");
-            $("#btn_card_type_add").addClass("btn-success");
-        } else {
-            $("#btn_card_type_add").html(`<i class="bi bi-x-lg"></i>`);
-            $("#btn_card_type_add").removeClass("btn-success");
-            $("#btn_card_type_add").addClass("btn-danger");
-        };
+        syncCardTypeSummary();
         syncDrawDiscoverFields();
 
         if ($("#select_card_class").val() == "Monster") {
@@ -11548,6 +11773,16 @@ async function updateDisplay() {
     var oldID = cardObj.hasOwnProperty("ID") ? cardObj.ID : "";
     // console.log("OLDID: " + oldID);
     cardObj = generateCardObj();
+    advancedEffects.refresh(cardObj);
+    const statusTrigger = itemObj.Activation === 'AuraCurseSet';
+    if ((cardObj.Item || cardObj.ItemEnchantment) && [1,2,3].some(slot => itemXNeedsAura(itemObj,slot))) {
+        $('#show_activation_auracurseset').removeClass('visually-hidden');
+    }
+    $('#amount_auracursenumforoneevent').parent().toggleClass('visually-hidden', !statusTrigger);
+    const clearsSpellsword = cardObj.HealAuraCurseSelf === 'spellsword';
+    $('#spellsword_clear_hint').prop('hidden', !clearsSpellsword);
+    $('#amount_dispel_self_percent').prop('disabled', !cardObj.HealAuraCurseSelf || clearsSpellsword);
+    showStatusIncreases();
     // console.log("?");
     // console.log(cardObj);
     // console.log("CARDOBJITEM");
@@ -11728,7 +11963,7 @@ async function updateDisplay() {
         customCards[newRare.ID] = newRare;
     };
 
-    $("#text_json").val(JSON.stringify(cardObj, null, 4));
+    $("#text_json").val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
 
     // $("#svg_card_output").html(generateCardSVG(cardObj));
     $("#svg_card_side").html(await generateCardSVG(cardObj));
@@ -11747,6 +11982,7 @@ async function generateCardSVG(card) {
     // console.log(card);
     // console.log("DEFAULTITEM");
     // console.log(defaultItem);
+    card = advancedEffects.previewCard(card);
     var cardItem = defaultItem;
     var bItem = false;
     var bEnch = false;
@@ -11772,6 +12008,9 @@ async function generateCardSVG(card) {
         case "Pet":
             cardHTML += "item";
             break;
+        case "MagicKnight":
+            cardHTML += "special";
+            break;
         /*case "Enchantment":
             cardHTML += "special";
             break;*/
@@ -11780,26 +12019,18 @@ async function generateCardSVG(card) {
             break;
     }
     cardHTML += `.png"></image>`
-    if (!customSpriteObjURLs.hasOwnProperty(card.Sprite.toLowerCase())) {
-        // console.log("notfound");
-        if (vanillaSpriteList.indexOf(card.Sprite.toLowerCase()) >= 0) {
-            // download vanilla card image
-            const response = await fetch('AtO_images/card/' + card.Sprite.toLowerCase() + '.png');
-            if (response.ok) {
-                // console.log("found" + card.Sprite.toLowerCase());
-                // save it into sprite library
-                vanillaSprites[card.Sprite.toLowerCase()] = await response.blob();
-                customSpriteObjURLs[card.Sprite.toLowerCase()] = URL.createObjectURL(vanillaSprites[card.Sprite.toLowerCase()]);
-            } else {
-                console.log("Unable to retrieve vanilla card sprite: " + card.Sprite.toLowerCase() + "! Error: " + response.status);
-            };
-        } else if (uploadingSprites.hasOwnProperty(card.Sprite.toLowerCase())) {
-            customSpriteObjURLs[card.Sprite.toLowerCase()] = URL.createObjectURL(uploadingSprites[card.Sprite.toLowerCase()]);
-        };
-    };
-    if (customSpriteObjURLs.hasOwnProperty(card.Sprite.toLowerCase())) {
-        cardHTML += `<image width="472" height="472" x="105" y="47" xlink:href="` + customSpriteObjURLs[card.Sprite.toLowerCase()] + `"></image>`;
-    };
+    const alternate = !card.Sprite && Object.hasOwn(vanillaAssets.preview, card.ID) ? vanillaAssets.preview[card.ID] : "";
+    const spriteKey = String(card.Sprite || alternate).toLowerCase();
+    if (Object.hasOwn(uploadingSprites, spriteKey) && !Object.hasOwn(customSpriteObjURLs, spriteKey)) {
+        customSpriteObjURLs[spriteKey] = URL.createObjectURL(uploadingSprites[spriteKey]);
+    }
+    const spriteUrl = !alternate && Object.hasOwn(customSpriteObjURLs, spriteKey) ? customSpriteObjURLs[spriteKey] : vanillaSpriteUrl(spriteKey);
+    if (spriteUrl) {
+        cardHTML += `<image width="472" height="472" x="105" y="47" xlink:href="${spriteUrl}"></image>`;
+    }
+    if (!card.Sprite && (spriteUrl || vanillaAssets.missing.includes(card.ID))) {
+        cardHTML += `<text x="50%" y="408" text-anchor="middle" fill="white" stroke="black" stroke-width="4" paint-order="stroke" font-size="24">${spriteUrl ? "Alternate art · preview only" : "No original art available"}</text>`;
+    }
     cardHTML += `<image width="681" height="1024" x="0" y="0" xlink:href="AtO_images/card_base_border_` + card.CardRarity.toLowerCase() + `.png"></image>`;
     if (bItem && !bEnch) {
         // item type for top left of itemcards
@@ -11838,9 +12069,9 @@ async function generateCardSVG(card) {
         } else if (card.TargetType == "Global" & card.TargetSide == "Anyone") {
             cardHTML += "Global";
         } else if (card.TargetType == "Global" & card.TargetSide == "Friend") {
-            cardHTML += "All " + (card.CardClass == "Monster" ? "Monsters" : "Heroes");
+            cardHTML += "All " + (card.CardClass == "Monster" && !card.HeroSideLabel ? "Monsters" : "Heroes");
         } else if (card.TargetType == "Global" & card.TargetSide == "Enemy") {
-            cardHTML += "All " + (card.CardClass == "Monster" ? "Heroes" : "Monsters");
+            cardHTML += "All " + (card.CardClass == "Monster" && !card.HeroSideLabel ? "Heroes" : "Monsters");
         } else if (card.TargetSide == "Self") {
             cardHTML += "Self";
         } else if (card.TargetSide == "Anyone" && card.TargetPosition == "Random") {
@@ -11848,12 +12079,13 @@ async function generateCardSVG(card) {
         } else if (card.TargetType == "Single" && card.TargetSide == "Anyone" && card.TargetPosition == "Anywhere") {
             cardHTML += "Anyone";
         } else if (card.TargetSide == "FriendNotSelf") {
-            cardHTML += "Other " + (card.CardClass == "Monster" ? "Monster" : "Hero");
+            cardHTML += "Other " + (card.CardClass == "Monster" && !card.HeroSideLabel ? "Monster" : "Hero");
         } else {
             if (card.TargetPosition !== "Anywhere") {
                 cardHTML += Enums.CardTargetPosition[card.TargetPosition] + " ";
             };
-            cardHTML += card.TargetSide.replace("Friend", card.CardClass == "Monster" ? "Monster" : "Hero").replace("Enemy", card.CardClass == "Monster" ? "Hero" : "Monster").replace("Anyone", "Unit");
+            const monster = card.CardClass == "Monster" && !card.HeroSideLabel;
+            cardHTML += card.TargetSide.replace("Friend", monster ? "Monster" : "Hero").replace("Enemy", monster ? "Hero" : "Monster").replace("Anyone", "Unit");
         };
         cardHTML += `</text>
                             <text x="50%" y="983" class="svg-text-type" text-anchor="middle" dominant-baseline="middle">` + (card.CardType == "None" ? (card.CardClass == "Monster" ? "Monster" : "None") : (Enums.CardTypeFull[card.CardType] || card.CardType)) + (card.CardTypeAux.length === 0 ? "" : " [...]") + `</text>`;
@@ -11978,9 +12210,11 @@ async function generateCardSVG(card) {
             desc += `&nbsp;damage&nbsp;<span style="color: var(--meds-color-` + (cardItem.DamagePercentBonusValue3 > 0 ? `aura);">+` : `curse);">-`) + Math.abs(cardItem.DamagePercentBonusValue3) + `%</span></p>`;
         };
 
-        if (cardItem.UseTheNextInsteadWhenYouPlay && cardItem.HealPercentBonus != 0) { // is this specifically for Focus Heal ???
-            desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[The&nbsp;next&nbsp;` + (cardItem.DestroyAfterUses > 1 ? "(" + carditem.DestroyAfterUses + ")&nbsp;" : "") + `<span style="color: var(--meds-color-system);">` + (cardItem.CastedCardType == "None" ? inlineIconHTML("card") : Enums.CardTypeFull[cardItem.CastedCardType].replace(" ", "&nbsp;")) + `</span>]</p>`;
-        };
+        const castType = Enums.CardTypeFull[cardItem.CastedCardType];
+        const castLabel = !castType || cardItem.CastedCardType === "None" ? inlineIconHTML("card") : castType.replaceAll(" ", "&nbsp;");
+        const triggerLine = text => `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 85%; font-weight: 600;">[${text}]</p>`;
+        const nextCast = triggerLine(`The next ${cardItem.DestroyAfterUses > 1 ? `(${cardItem.DestroyAfterUses}) ` : ""}<span style="color: var(--meds-color-system);">${castLabel}</span>`);
+        if (cardItem.UseTheNextInsteadWhenYouPlay && cardItem.HealPercentBonus != 0) desc += nextCast;
         // flat heal
         if (cardItem.HealFlatBonus != 0) {
             desc += `<p>` + inlineIconHTML("heal") + `&nbsp;heal done&nbsp;<span style="color: var(--meds-color-` + (cardItem.HealFlatBonus > 0 ? `aura);">+` : `curse);">-`) + Math.abs(cardItem.HealFlatBonus) + `</span></p>`;
@@ -12042,12 +12276,9 @@ async function generateCardSVG(card) {
         };
         if (cardItem.IsEnchantment && (cardItem.CastedCardType !== "None" || (cardItem.Activation === "PreFinishCast" || cardItem.Activation === "FinishCast" || cardItem.Activation === "FinishFinishCast") && !(cardItem.EmptyHand))) {
             if (cardItem.UseTheNextInsteadWhenYouPlay) {
-                // console.log("PIE");
-                if (cardItem.HealPercentBonus == 0) { // i.e., not focus heal?
-                    desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[The&nbsp;next&nbsp;` + (cardItem.DestroyAfterUses > 1 ? "(" + cardItem.DestroyAfterUses + ")&nbsp;" : "") + `<span style="color: var(--meds-color-system);">` + (cardItem.CastedCardType == "None" ? inlineIconHTML("card") : Enums.CardTypeFull[cardItem.CastedCardType]).replace(" ", "&nbsp;") + `</span>]</p>`;
-                };
+                if (cardItem.HealPercentBonus == 0) desc += nextCast;
             } else {
-                desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[When you play a&nbsp;<span style="color: var(--meds-color-system);">` + (cardItem.CastedCardType == "None" ? inlineIconHTML("card") : Enums.CardTypeFull[cardItem.CastedCardType]).replace(" ", "&nbsp;") + `</span>]</p>`;
+                desc += triggerLine(`When you play a&nbsp;<span style="color: var(--meds-color-system);">${castLabel}</span>`);
             };
         };
         if (cardItem.Activation !== "None" && cardItem.Activation !== "PreBeginCombat") {
@@ -12056,7 +12287,7 @@ async function generateCardSVG(card) {
             } else if (cardItem.TimesPerTurn > 1) {
                 desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[` + cardItem.TimesPerTurn + ` times/turn]</p>`;
             };
-            if (cardItem.Activation === "BeginCombat") {
+            if (["BeginCombat", "CorruptionCombatStart"].includes(cardItem.Activation)) {
                 desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[Combat start]</p>`;
             } else if (cardItem.Activation === "BeginCombatEnd") {
                 desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[Combat end]</p>`;
@@ -12086,9 +12317,9 @@ async function generateCardSVG(card) {
                 desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[When evaded]</p>`;
             } else if (cardItem.Activation === "Evade") {
                 desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[When you evade]</p>`;
-            } else if (cardItem.Activation === "BeginRound") {
+            } else if (["BeginRound", "CorruptionBeginRound"].includes(cardItem.Activation)) {
                 if (cardItem.RoundCycle > 1) {
-                    desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[Every ` + cardItem.Roundcycle + ` rounds]</p>`;
+                    desc += triggerLine(`Every ${cardItem.RoundCycle} rounds`);
                 } else {
                     desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[Every round]</p>`;
                 }
@@ -12104,8 +12335,12 @@ async function generateCardSVG(card) {
                 }
             } else if (cardItem.Activation === "Killed") {
                 desc += `<p>When you die,</p>`;
-            } else if (cardItem.AuraCurseSetted.length > 0 && cardItem.AuraCurseNumForOneEvent === 0) {
-                desc += `<p style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%; font-weight: 600;">[When you apply&nbsp;` + inlineIconHTML(cardItem.AuraCurseSetted) + `]</p>`;
+            } else if (cardItem.Activation === "AuraCurseSet") {
+                const icons = [...new Set([cardItem.AuraCurseSetted, cardItem.AuraCurseSetted2, cardItem.AuraCurseSetted3].map(inlineIconHTML).filter(Boolean))];
+                const count = cardItem.AuraCurseNumForOneEvent;
+                if (icons.length) desc += triggerLine((count > 0 ? `For every ${count} charge${count === 1 ? "" : "s"} of ` : "When you apply ") + icons.join(" or "));
+            } else if (Object.hasOwn(Enums.EventActivation, cardItem.Activation) && !["PreFinishCast", "FinishCast", "FinishFinishCast", "EchoSpellCastFinish"].includes(cardItem.Activation)) {
+                desc += triggerLine(`<span>${Enums.EventActivation[cardItem.Activation]}</span>`);
             };
             if (cardItem.UsedEnergy) {
                 desc += `<p>For every&nbsp;` + inlineIconHTML("energy") + `&nbsp;used:</p>`;
@@ -12118,7 +12353,7 @@ async function generateCardSVG(card) {
             };
             if (!(cardItem.IsEnchantment)) {
                 if (cardItem.CastedCardType !== "None") {
-                    desc += `<p>When you play a&nbsp;<span style="color: var(--meds-color-system);">` + Enums.CardTypeFull[cardItem.CastedCardType].replace(" ", "&nbsp;") + `</span>:</p>`;
+                    desc += `<p>When you play a&nbsp;<span style="color: var(--meds-color-system);">` + castLabel + `</span>:</p>`;
                 } else if (["PreFinishCast", "FinishCast", "FinishFinishCast"].includes(cardItem.Activation) && !(cardItem.EmptyHand)) {
                     desc += `<p>When you play a&nbsp;<span style="color: var(--meds-color-system);">` + inlineIconHTML("card") + `</span>:</p>`;
                 };
@@ -12128,7 +12363,7 @@ async function generateCardSVG(card) {
                 desc += `<p>Draw ` + cardItem.DrawCards + inlineIconHTML("card") + `</p>`;
             };
             // flat heal
-            if (cardItem.HealQuantity > 0) {
+            if (cardItem.HealQuantity > 0 && !cardItem.HealQuantitySpecialValue?.Use) {
                 if (cardItem.ItemTarget === "AllHero") {
                     desc += `<p>All heroes recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealQuantity + `</span>&nbsp;HP</p>`;
                 } else if (cardItem.ItemTarget === "Self") {
@@ -12138,7 +12373,7 @@ async function generateCardSVG(card) {
                         desc += `<p>recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealQuantity + `</span>&nbsp;HP</p>`;
                     };
                 } else if (cardItem.ItemTarget === "AllEnemy") {
-                    desc += `<p>recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealQuantity + `</span>&nbsp;HP</p>`;
+                    desc += `<p>All monsters recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealQuantity + `</span>&nbsp;HP</p>`;
                 };
             };
             var gainText = "";
@@ -12166,7 +12401,7 @@ async function generateCardSVG(card) {
                 } else if (cardItem.ItemTarget === "LowestFlatHpHero") {
                     desc += `<p>lowest HP hero recovers&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealPercentQuantity + `%</span>&nbsp;HP</p>`;
                 } else if (cardItem.ItemTarget === "AllEnemy") {
-                    desc += `<p>recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealPercentQuantity + `%</span>&nbsp;HP</p>`;
+                    desc += `<p>All monsters recover&nbsp;<span style="color: var(--meds-color-aura);">+` + cardItem.HealPercentQuantity + `%</span>&nbsp;HP</p>`;
                 };
             };
             if (cardItem.HealPercentQuantitySelf < 0) {
@@ -12174,6 +12409,7 @@ async function generateCardSVG(card) {
             };
 
             // deal damage
+            const target = itemTargetText(cardItem.ItemTarget);
             var dttX1 = !!(cardItem.DttSpecialValues1 && cardItem.DttSpecialValues1.Use);
             var dttX2 = !!(cardItem.DttSpecialValues2 && cardItem.DttSpecialValues2.Use);
             if ((cardItem.DamageToTarget > 0 || dttX1) && cardItem.DamageToTargetType !== "None") {
@@ -12181,7 +12417,7 @@ async function generateCardSVG(card) {
                 if (cardItem.ItemTarget == "Self") {
                     sufferText += `<span style="color: var(--meds-color-damage);">` + dmg1 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType);
                 } else {
-                    desc += `<p>Deal&nbsp;<span style="color: var(--meds-color-damage);">` + dmg1 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType) + `</p>`;
+                    desc += `<p>Deal${target}&nbsp;<span style="color: var(--meds-color-damage);">` + dmg1 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType) + `</p>`;
                 };
             };
             if ((cardItem.DamageToTarget2 > 0 || dttX2) && cardItem.DamageToTargetType2 !== "None") {
@@ -12189,76 +12425,41 @@ async function generateCardSVG(card) {
                 if (cardItem.ItemTarget == "Self") {
                     sufferText += `<span style="color: var(--meds-color-damage);">` + dmg2 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType2);
                 } else {
-                    desc += `<p>Deal&nbsp;<span style="color: var(--meds-color-damage);">` + dmg2 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType2) + `</p>`;
+                    desc += `<p>Deal${target}&nbsp;<span style="color: var(--meds-color-damage);">` + dmg2 + `</span>` + inlineIconHTML(cardItem.DamageToTargetType2) + `</p>`;
                 };
             };
-            if (dttX1 || dttX2) {
-                var activeX = dttX1 ? cardItem.DttSpecialValues1 : cardItem.DttSpecialValues2;
-                var xSource = activeX.Name === "AuraCurseYours" ? "your" : (activeX.Name === "RuneCharges" ? "rune" : "target");
-                var xAura = cardItem.AuraCurseSetted ? inlineIconHTML(cardItem.AuraCurseSetted) : "";
-                desc += `<p style="font-size: 70%; line-height: 60%;">(X = ` + xSource + `&nbsp;` + xAura + `&nbsp;x` + activeX.Multiplier + `)</p>`;
-            };
-            // on activation, apply aura/curse
-            if (cardItem.AuraCurseGain1 !== "Null" && cardItem.AuraCurseGainValue1 > 0) {
-                if (Object.keys(Enums.Aura).includes(cardItem.AuraCurseGain1)) {
-                    if (cardItem.ItemTarget === "Self") {
-                        gainText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain1);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain1);
-                    };
-                } else {
-                    if (cardItem.ItemTarget === "Self") {
-                        sufferText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain1);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain1);
-                    };
-                };
-            };
-            if (cardItem.AuraCurseGain2 !== "Null" && cardItem.AuraCurseGainValue2 > 0) {
-                if (Object.keys(Enums.Aura).includes(cardItem.AuraCurseGain2)) {
-                    if (cardItem.ItemTarget === "Self") {
-                        gainText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain2);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain2);
-                    };
-                } else {
-                    if (cardItem.ItemTarget === "Self") {
-                        sufferText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain2);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain2);
-                    };
-                };
-            };
-            if (cardItem.AuraCurseGain3 !== "Null" && cardItem.AuraCurseGainValue3 > 0) {
-                if (Object.keys(Enums.Aura).includes(cardItem.AuraCurseGain3)) {
-                    if (cardItem.ItemTarget === "Self") {
-                        gainText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue3 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain3);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainValue3 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain3);
-                    };
-                } else {
-                    if (cardItem.ItemTarget === "Self") {
-                        sufferText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue3 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain3);
-                    } else {
-                        applyText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainValue3 + `</span>` + inlineIconHTML(cardItem.AuraCurseGain3);
-                    };
-                };
-            };
-            // on activation, apply aura/curse to self
-            if (cardItem.AuraCurseGainSelf1 !== "Null" && cardItem.AuraCurseGainSelfValue1 > 0) {
-                if (Object.keys(Enums.Aura).includes(cardItem.AuraCurseGainSelf1)) {
-                    gainText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainSelfValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGainSelf1);
-                } else {
-                    sufferText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainSelfValue1 + `</span>` + inlineIconHTML(cardItem.AuraCurseGainSelf1);
-                };
-            };
-            if (cardItem.AuraCurseGainSelf2 !== "Null" && cardItem.AuraCurseGainSelfValue2 > 0) {
-                if (Object.keys(Enums.Aura).includes(cardItem.AuraCurseGainSelf2)) {
-                    gainText += `<span style="color: var(--meds-color-aura);">` + cardItem.AuraCurseGainSelfValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGainSelf2);
-                } else {
-                    sufferText += `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseGainSelfValue2 + `</span>` + inlineIconHTML(cardItem.AuraCurseGainSelf2);
-                };
-            };
+            const formulas = new Set();
+            function addFormula(special, source) {
+                if (!dttXUsesAura(special) && special.Name !== "RuneCharges") {
+                    formulas.add(`<p style="font-size: 70%;">(X = <span>${Enums.SpecialValueModifierName[special.Name] || "?"}</span> ×${Number(special.Multiplier)})</p>`);
+                    return;
+                }
+                const label = special.Name.startsWith("AuraCurseYours") ? "your" : special.Name === "RuneCharges" ? "rune" : "target";
+                formulas.add(`<p style="font-size: 70%;">(X = ${label}&nbsp;${inlineIconHTML(source)}&nbsp;×${Number(special.Multiplier)})</p>`);
+            }
+            if (dttX1) addFormula(cardItem.DttSpecialValues1, cardItem.AuraCurseSetted);
+            if (dttX2) addFormula(cardItem.DttSpecialValues2, cardItem.AuraCurseSetted);
+            if (cardItem.HealQuantitySpecialValue?.Use) {
+                const base = Number(cardItem.HealQuantity) || 0;
+                desc += `<p><span>Heal</span> ${base ? base + "+" : ""}X${inlineIconHTML("heal")}</p>`;
+                addFormula(cardItem.HealQuantitySpecialValue, cardItem.AuraCurseSetted);
+            }
+            for (const prefix of ["AuraCurseGain", "AuraCurseGainSelf"]) {
+                for (let slot = 1; slot <= 3; slot++) {
+                    const status = cardItem[prefix + slot];
+                    const icon = inlineIconHTML(status);
+                    const special = cardItem[prefix + slot + "SpecialValue"] || cardItem[prefix.replace("AuraCurse", "Auracurse") + slot + "SpecialValue"];
+                    const amount = special?.Use ? "X" : cardItem[prefix + "Value" + slot];
+                    if (!icon || !(amount === "X" || amount > 0)) continue;
+                    if (special?.Use) addFormula(special, cardItem["AuraCurseSetted" + (slot === 1 ? "" : slot)] || cardItem.AuracurseHeal1);
+                    const aura = Object.hasOwn(Enums.Aura, status);
+                    const required = cardItem[prefix.replace("AuraCurse", "Auracurse") + slot + "RequireStanza"];
+                    const text = (required ? `[<span>Stanza Level</span> ≥ ${Number(required)}] ` : "") + `<span style="color: var(--meds-color-${aura ? "aura" : "curse"});">${amount}</span>${icon}`;
+                    if (prefix === "AuraCurseGain" && cardItem.ItemTarget !== "Self") applyText += text;
+                    else if (aura) gainText += text;
+                    else sufferText += text;
+                }
+            }
 
             if (gainText !== "") {
                 desc += `<p>Gain&nbsp;` + gainText + `</p>`;
@@ -12266,30 +12467,8 @@ async function generateCardSVG(card) {
             if (sufferText !== "") {
                 desc += `<p>Suffer&nbsp;` + sufferText + `</p>`;
             };
-            if (applyText !== "") {
-                desc += `<p>` + ((cardItem.AuraCurseSetted.length > 0 && cardItem.AuraCurseNumForOneEvent > 0) ? `For every&nbsp;` + (cardItem.AuraCurseNumForOneEvent > 1 ? `<span style="color: var(--meds-color-curse);">` + cardItem.AuraCurseNumForOneEvent + `</span>` : "") + inlineIconHTML(cardItem.AuraCurseSetted) + `&nbsp;charge` + (cardItem.AuraCurseNumForOneEvent > 1 ? "s" : "") + ` you apply, a` : "A");
-                if (cardItem.ItemTarget === "AllEnemy") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to all monsters</p>`;
-                } else if (cardItem.ItemTarget === "AllHero") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to all heroes</p>`;
-                } else if (cardItem.ItemTarget === "RandomHero") {
-                    desc += ` random hero gains&nbsp;` + applyText + `</p>`;
-                } else if (cardItem.ItemTarget === "RandomEnemy") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to a random monster</p>`;
-                } else if (cardItem.ItemTarget === "HighestFlatHpEnemy") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to highest HP monster</p>`;
-                } else if (cardItem.ItemTarget === "LowestFlatHpEnemy") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to lowest HP monster</p>`;
-                } else if (cardItem.ItemTarget === "HighestFlatHpHero") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to highest HP hero</p>`;
-                } else if (cardItem.ItemTarget === "LowestFlatHpHero") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to lowest HP hero</p>`;
-                } else if (cardItem.ItemTarget === "Random") {
-                    desc += `pply&nbsp;` + applyText + `&nbsp;to a random character</p>`;
-                } else {
-                    desc += `pply&nbsp;` + applyText + `</p>`;
-                };
-            };
+            if (applyText) desc += `<p>Apply${target}&nbsp;${applyText}</p>`;
+            desc += Array.from(formulas).join("");
             if (cardItem.CardNum > 0) {
                 var tempCardToAdd = "";
                 var cardGainList = [];
@@ -12336,6 +12515,8 @@ async function generateCardSVG(card) {
                     };
                 } else if (cardItem.CardPlace === "RandomDeck") {
                     desc += `Shuffle&nbsp;` + tempCardToAdd + `&nbsp;into your deck`;
+                } else if (cardItem.CardPlace === "TopDeck" || cardItem.CardPlace === "Discard") {
+                    desc += `Place&nbsp;` + tempCardToAdd + (cardItem.CardPlace === "TopDeck" ? `&nbsp;on top of your deck` : `&nbsp;into your discard pile`);
                 } else if (cardItem.CardPlace === "Cast") {
                     desc += `Cast card&nbsp;` + tempCardToAdd;
                 } else if (cardItem.CardPlace === "Hand") {
@@ -12349,12 +12530,20 @@ async function generateCardSVG(card) {
                 desc += `</p>`;
             };
             if (cardItem.CardsReduced > 0 && cardItem.CostReduceReduction > 0) {
-                desc += `<p>Reduce the cost of` + (cardItem.ReduceHighestCost ? (` the ` + (cardItem.CardsReduced > 1 ? "(" + cardItem.CardsReduced + ") " : "") + `highest cost`) : (`&nbsp;<span style="color: var(--meds-color-system);">` + cardItem.CardsReduced + `</span>&nbsp;random`)) + `&nbsp;` + (cardItem.CardToReduceType == "None" ? inlineIconHTML("card") : (`<span style="color: var(--meds-color-system);">` + Enums.CardTypeFull[cardItem.CardToReduceType] + `</span>`)) + `&nbsp;in your hand` + (cardItem.CostReduceEnergyRequirement > 0 ? `<span style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%;">&nbsp;(with cost ≥ ` + cardItem.CostReduceEnergyRequirement + `)&nbsp;</span>` : " ") + `by ` + cardItem.CostReduceReduction + (cardItem.CostReducePermanent ? "" : " until discarded") + `</p>`;
+                const reduceTarget = cardItem.ReduceLowestCost
+                    ? (` the ` + (cardItem.CardsReduced > 1 ? "(" + cardItem.CardsReduced + ") " : "") + `lowest cost`)
+                    : (cardItem.ReduceHighestCost
+                        ? (` the ` + (cardItem.CardsReduced > 1 ? "(" + cardItem.CardsReduced + ") " : "") + `highest cost`)
+                        : (`&nbsp;<span style="color: var(--meds-color-system);">` + cardItem.CardsReduced + `</span>&nbsp;random`));
+                desc += `<p>Reduce the cost of` + reduceTarget + `&nbsp;` + (cardItem.CardToReduceType == "None" ? inlineIconHTML("card") : (`<span style="color: var(--meds-color-system);">` + Enums.CardTypeFull[cardItem.CardToReduceType] + `</span>`)) + `&nbsp;in your hand` + (cardItem.CostReduceEnergyRequirement > 0 ? `<span style="color: var(--meds-color-repeat); font-size: 70%; line-height: 60%;">&nbsp;(with cost ≥ ` + cardItem.CostReduceEnergyRequirement + `)&nbsp;</span>` : " ") + `by ` + cardItem.CostReduceReduction + (cardItem.CostReducePermanent ? "" : " until discarded") + `</p>`;
             };
         };
+        desc += advancedEffects.describeItem(cardItem);
         if (cardItem.DestroyStartOfTurn || cardItem.DestroyEndOfTurn) {
-            desc += `<p class="text-nowrap" style="color: var(--meds-color-lasts);">- Lasts one turn -</p>`;
-        } else if (cardItem.DestroyAfterUses > 0 && !(cardItem.UseTheNextInsteadWhenYouPlay)) {
+            const turns = Number(cardItem.DestroyStartOfTurn || cardItem.DestroyEndOfTurn);
+            desc += `<p class="text-nowrap" style="color: var(--meds-color-lasts);">- Lasts ${turns > 1 ? turns + " turns" : "one turn"} -</p>`;
+        }
+        if (cardItem.DestroyAfterUses > 0 && (!cardItem.UseTheNextInsteadWhenYouPlay || (cardItem.CastedCardType === "None" && !["PreFinishCast", "FinishCast", "FinishFinishCast"].includes(cardItem.Activation)))) {
             if (cardItem.DestroyAfterUses > 1) {
                 desc += `<p class="text-nowrap" style="color: var(--meds-color-lasts);">- Lasts ` + cardItem.DestroyAfterUses + ` uses -</p>`;
             } else {
@@ -12373,22 +12562,18 @@ async function generateCardSVG(card) {
         };
     } else {
         if (card.EffectRequired != "") {
-            desc += `<p style="color: var(--meds-color-damage);">Requires ` + inlineIconHTML(card.EffectRequired); + `</p>`;
+            desc += `<p style="color: var(--meds-color-damage);">Requires ` + (card.EffectRequired === "customwindsofamnesia" ? "<span>Winds of Amnesia</span>" : inlineIconHTML(card.EffectRequired)) + `</p>`;
         };
-        if (card.DrawCard != 0 && !(card.DrawCardSpecialValueGlobal)) {
-            desc += `<p>Draw ` + card.DrawCard + inlineIconHTML("card") + `</p>`;
-        };
-        if (card.SpecialValueGlobal === "DiscardedCards") {
-            if (card.DiscardCardPlace === "Vanish") {
-                desc += `<p>Vanish X` + inlineIconHTML("card") + `</p>`;
-            } else {
-                desc += `<p>Discard X` + inlineIconHTML("card") + `</p>`;
-            };
-        };
-        if (card.DrawCardSpecialValueGlobal) {
-            desc += `<p>Draw&nbsp;<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML("card") + `</p>`;
-        };
+        const values = cardEffectValues(card);
+        if (!card.DiscardCard && ["DiscardedCards", "VanishedCards"].includes(card.SpecialValueGlobal)) {
+            const vanish = card.DiscardCardPlace === "Vanish" || card.SpecialValueGlobal === "VanishedCards";
+            desc += `<p>${vanish ? "Vanish" : "Discard"} <span>X</span>${inlineIconHTML("card")}</p>`;
+        }
+        if (card.DrawCard || card.DrawCardSpecialValueGlobal || card.NativeEffects?.DrawFormula) {
+            desc += `<p>Draw ${values.amount("DrawCard", "aura")}${inlineIconHTML("card")}</p>`;
+        }
 
+        let str5 = "";
         if (card.AddCard > 0) {
             if (card.AddCardId !== "") {
                 str5 = (card.AddCard > 1 ? card.AddCard : "") + inlineIconHTML("card");
@@ -12450,9 +12635,9 @@ async function generateCardSVG(card) {
                     };
                 } else if (card.AddCardFrom === "Deck") {
                     if (card.AddCardPlace === "Hand") {
-                        desc += `<p>Reveal&nbsp` + str5 + `&nbsp;from your draw pile and put ` + (card.AddCardChoose !== 0 ? card.AddCard : "them") + ` into your hand`;
+                        desc += `<p>Reveal&nbsp;` + str5 + `&nbsp;from your draw pile and put ` + (card.AddCardChoose !== 0 ? card.AddCard : "them") + ` into your hand`;
                     } else if (card.AddCardPlace === "TopDeck") {
-                        desc += `<p>Reveal&nbsp` + str5 + `&nbsp;from your draw pile and place ` + (card.AddCardChoose !== 0 ? card.AddCard : "them") + ` on top of your deck`;
+                        desc += `<p>Reveal&nbsp;` + str5 + `&nbsp;from your draw pile and place ` + (card.AddCardChoose !== 0 ? card.AddCard : "them") + ` on top of your deck`;
                     };
                 } else if (card.AddCardFrom === "Discard") {
                     desc += `<p>Pick&nbsp;` + str5 + `&nbsp;from your discard pile and place it `;
@@ -12523,7 +12708,6 @@ async function generateCardSVG(card) {
         };
         var purgeTarget = "";
         var dispelTarget = "";
-        // AtO has dispel/purge split into specialvalue/not, and I cbf working out why. We'll see what happens? :D // #TODO: check if this is the purge/transform issue you noted before?
         if (card.HealAuraCurseName != "") {
             if (Object.keys(Enums.Aura).includes(card.HealAuraCurseName)) {
                 purgeTarget += inlineIconHTML(card.HealAuraCurseName);
@@ -12552,10 +12736,10 @@ async function generateCardSVG(card) {
                 dispelTarget += inlineIconHTML(card.HealAuraCurseName4);
             };
         };
-        if (purgeTarget !== "" && card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None") {
+        if (purgeTarget !== "") {
             desc += `<p>Purge ` + (card.TargetSide == "Self" ? "your " : "") + purgeTarget + `</p>`;
         };
-        if (dispelTarget != "" && card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None") {
+        if (dispelTarget != "") {
             desc += `<p>Dispel ` + (card.TargetSide == "Self" ? "your " : "") + dispelTarget + `</p>`;
         };
         if (card.HealCurses == -1) {
@@ -12563,13 +12747,23 @@ async function generateCardSVG(card) {
         } else if (card.HealCurses > 0) {
             desc += `<p>Dispel <span style="color: var(--meds-color-aura);">` + card.HealCurses + `</span></p>`;
         };
-        if (card.HealAuraCurseSelf != "" && card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None") {
-            if (Object.keys(Enums.Aura).includes(card.HealAuraCurseSelf)) {
+        if (card.HealAuraCurseSelf != "") {
+            if (card.HealAuraCurseSelf !== 'spellsword' && card.HealAuraCurseSelfPercent > 0 && card.HealAuraCurseSelfPercent < 100) {
+                desc += `<p>Reduce your ${inlineIconHTML(card.HealAuraCurseSelf)} <span>${Number(card.HealAuraCurseSelfPercent)}%</span></p>`;
+            } else if (Object.keys(Enums.Aura).includes(card.HealAuraCurseSelf)) {
                 desc += `<p>Purge your ` + inlineIconHTML(card.HealAuraCurseSelf) + `</p>`;
             } else {
                 desc += `<p>Dispel your ` + inlineIconHTML(card.HealAuraCurseSelf) + `</p>`;
             };
         };
+        for (const change of statusChanges(card.AuraCurseReduceIncreaseDatas)) {
+            const icon = inlineIconHTML(change.AuraCurse);
+            if (change.ChargesAmount < 0) {
+                desc += `<p>Reduce your ${icon} <span>${-change.ChargesAmount}</span></p>`;
+            } else {
+                desc += `<p>Apply to target <span>Your stacks</span>${icon} +${change.ChargesAmount}</p>`;
+            }
+        }
         if (card.TransferCurses > 0) {
             desc += `<p>Transfer ` + card.TransferCurses + ` curses</p>`;
         };
@@ -12588,580 +12782,7 @@ async function generateCardSVG(card) {
         if (card.ReduceCurses > 0) {
             desc += `<p>Reduce curse charges by ` + card.ReduceCurses + `%</p>`;
         };
-        var damageTarget = "";
-        if (card.Damage > 0 && !card.DamageSpecialValue1 && !card.DamageSpecialValue2 && !card.DamageSpecialValueGlobal) {
-            damageTarget += `<span style="color: var(--meds-color-damage);">` + card.Damage + `</span>` + inlineIconHTML(card.DamageType);
-            if (card.Damage2 > 0 && card.DamageType === card.DamageType2 && (card.Damage2SpecialValue1 || card.Damage2SpecialValue2 || card.Damage2SpecialValueGlobal)) {
-                damageTarget += `+<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType);
-            };
-        };
-        if (card.Damage2 > 0 && !card.Damage2SpecialValue1 && !card.Damage2SpecialValue2 && !card.Damage2SpecialValueGlobal) {
-            damageTarget += `<span style="color: var(--meds-color-damage);">` + card.Damage2 + `</span>` + inlineIconHTML(card.DamageType2);
-        };
-        if (damageTarget != "") {
-            desc += `<p>Deal ` + damageTarget + `</p>`;
-        }
-        if (card.HealSelfPerDamageDonePercent > 0) {
-            desc += `<p>Heal yourself for ` + card.HealSelfPerDamageDonePercent + `% of the damage done</p>`;
-        };
-        if (card.SelfHealthLoss > 0 && !card.SelfHealthLossSpecialGlobal) {
-            if (card.SelfHealthLossSpecialValue1) {
-                desc += `<p>Lose <span style="color: var(--meds-color-damage);">X HP</span></p>`;
-            } else {
-                desc += `<p>Lose <span style="color: var(--meds-color-damage);">` + card.SelfHealthLoss + ` HP</span></p>`;
-            };
-        };
-        var flag1 = false;
-        var flag2 = false;
-        var bTransformAnd = false;
-        if ((card.TargetSide === "Friend" || card.TargetSide === "FriendNotSelf") && card.SpecialValueGlobal === "AuraCurseYours" && card.SpecialAuraCurseNameGlobal != "" && card.SpecialValueModifierGlobal > 0) {
-            desc += `<p>Split your ` + inlineIconHTML(card.SpecialAuraCurseNameGlobal) + `</p>`;
-            flag1 = true;
-        };
-        var str5 = "";
-        var str6 = "";
-        var str7 = "";
-        var transform = ""; // this is cheating, because I cbf. :)
-        if (!card.Damage2SpecialValue1 && !flag1 && (card.SpecialValueGlobal !== "None" || card.SpecialValue1 !== "None" || card.SpecialValue2 !== "None")) {
-            if (!card.DamageSpecialValueGlobal && !card.DamageSpecialValue1 && !card.DamageSpecialValue2) {
-
-                if (card.TargetSide === "Self" && (card.SpecialValueGlobal === "AuraCurseTarget" || card.SpecialValueGlobal === "AuraCurseYours")) {
-                    if (card.SpecialAuraCurseNameGlobal != "") {
-                        str5 = card.SpecialAuraCurseNameGlobal;
-                    };
-                    if (card.AuraChargesSpecialValueGlobal) {
-                        if (card.Aura != "") {
-                            str6 = card.Aura;
-                        };
-                        if (card.Aura2 != "" && card.AuraCharges2SpecialValueGlobal) {
-                            str7 = card.Aura2;
-                        };
-                    } else if (card.CurseChargesSpecialValueGlobal) {
-                        if (card.Curse != "") {
-                            str6 = card.Curse;
-                        };
-                        if (card.Curse2 != "" && card.CurseCharges2SpecialValueGlobal) {
-                            str7 = card.Curse2;
-                        };
-
-                    };
-                } else if (card.SpecialValue1 === "AuraCurseTarget") {
-                    if (card.SpecialAuraCurseName1 != "") {
-                        str5 = card.SpecialAuraCurseName1;
-                    };
-                    if (card.AuraChargesSpecialValue1) {
-                        if (card.Aura != "") {
-                            str6 = card.Aura;
-                        };
-                        if (card.Aura2 != "" && card.AuraCharges2SpecialValue1) {
-                            str7 = card.Aura2;
-                        };
-                    } else if (card.CurseChargesSpecialValue1) {
-                        if (card.Curse != "") {
-                            str6 = card.Curse;
-                        };
-                        if (card.Curse2 != "" && card.CurseCharges2SpecialValue1) {
-                            str7 = card.Curse2;
-                        };
-                    };
-                };
-                if (str5 != "" && str6 != "") {
-                    flag2 = true;
-                    if (str5 == str6) { // thing coming from = thing going to? e.g. bleed->bleed
-                        if (card.SpecialValueGlobal === "AuraCurseTarget") {
-                            if (card.SpecialValueModifierGlobal == 100) {
-                                desc += "<p>Double target" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifierGlobal == 200) {
-                                desc += "<p>Triple target" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifierGlobal < 100) {
-                                desc += `<p>Target loses ` + (100 - card.SpecialValueModifierGlobal) + "%" + inlineIconHTML(str6) + `</p>`;
-                            };
-                        } else if (card.SpecialValueGlobal === "AuraCurseYours") {
-                            if (card.SpecialValueModifierGlobal == 100) {
-                                desc += "<p>Double your" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifierGlobal == 200) {
-                                desc += "<p>Triple your" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifierGlobal < 100) {
-                                desc += `<p>Lose ` + (100 - card.SpecialValueModifierGlobal) + "% of your " + inlineIconHTML(str6) + `</p>`;
-                            };
-                        } else if (card.SpecialValue1 === "AuraCurseTarget") {
-                            if (card.SpecialValueModifier1 == 100) {
-                                desc += "<p>Double target" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifier1 == 200) {
-                                desc += "<p>Triple target" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifier1 < 100) {
-                                desc += `<p>Target loses ` + (100 - card.SpecialValueModifier1) + "%" + inlineIconHTML(str6) + `</p>`;
-                            };
-                        } else if (card.SpecialValue1 === "AuraCurseYours") {
-                            if (card.SpecialValueModifier1 == 100) {
-                                desc += "<p>Double your" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifier1 == 200) {
-                                desc += "<p>Triple your" + inlineIconHTML(str6) + "</p>";
-                            } else if (card.SpecialValueModifier1 < 100) {
-                                desc += `<p>Lose ` + (100 - card.SpecialValueModifier1) + "% of your " + inlineIconHTML(str6) + `</p>`;
-                            };
-                        };
-                    } else {
-                        transform = str5;
-                        desc += `<p>Transform` + inlineIconHTML(str5) + `into` + inlineIconHTML(str6);
-                        if (str7 != "") {
-                            desc += inlineIconHTML(str7); // vanilla has "and", but given I can't see it used anywhere I think I'd prefer this format?
-                        };
-                        if (card.SpecialValueModifier1 > 0 && card.SpecialValueModifier1 != 100) {
-                            desc += `<span style="color: var(--meds-color-system);">x` + parseFloat((card.SpecialValueModifier1 / 100).toFixed(2)) + `</span>`;
-                        };
-                        desc += `</p>`;
-                    };
-                };
-            };
-        };
-        var num4 = 0;
-        str5 = "";
-        if (card.Damage > 0 && (card.DamageSpecialValue1 || card.DamageSpecialValueGlobal)) {
-            str5 += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType);
-        };
-        if (card.Damage2 > 0 && (card.DamageSpecialValue2 || card.DamageSpecialValueGlobal)) {
-            str5 += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType2);
-        } else if (card.Damage2 > 0 && card.Damage2SpecialValueGlobal && card.DamageType != card.DamageType2) {
-            str5 += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType2);
-        }; // #TODO: check this, I'm pretty sure something in this damage section is wrong?
-        if (card.Damage2 > 0 && card.Damage2SpecialValue1 && (card.DamageSpecialValue1 || card.DamageSpecialValue2 || card.DamageSpecialValueGlobal)) {
-            str5 += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType);
-        };
-        if (str5 !== "") {
-            desc += `<p>Deal ` + str5 + `</p>`;
-        };
-        var theAura = "";
-        if (!flag1 && !flag2) {
-            str5 = "";
-            if (card.EnergyRechargeSpecialValueGlobal) {
-                str5 += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML("energy");
-            };
-            if (card.Aura !== "" && (card.AuraChargesSpecialValue1 || card.AuraChargesSpecialValueGlobal)) {
-                theAura = card.Aura;
-                str5 += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura);
-            };
-            if (card.Aura2 !== "" && (card.AuraCharges2SpecialValue1 || card.AuraCharges2SpecialValueGlobal)) {
-                if (card.Aura === card.Aura2) {
-                    // for cards like Ice Barrier that give X+Y charges (where X equals [...])
-                    str5 += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura) + `+`;
-                };
-                str5 += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura2);
-                theAura = card.Aura2;
-            };
-            if (card.Aura3 !== "" && (card.AuraCharges3SpecialValue1 || card.AuraCharges3SpecialValueGlobal)) {
-                if (card.Aura === card.Aura3) {
-                    str5 += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura) + `+`;
-                };
-                if (card.Aura2 === card.Aura3) {
-                    str5 += `<span style="color: var(--meds-color-aura);">` + card.Aura2Charges + `</span>` + inlineIconHTML(card.Aura2) + `+`;
-                };
-                str5 += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura3);
-                theAura = card.Aura3;
-            };
-            if (str5 !== "") {
-                if (card.TargetSide === "Self") {
-                    desc += `<p>Gain ` + str5 + `</p>`;
-                } else {
-                    desc += `<p>Grant ` + str5 + `</p>`;
-                };
-            };
-
-            str5 = "";
-            if (card.Curse !== "" && (card.CurseChargesSpecialValue1 || card.CurseChargesSpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse);
-            };
-            if (card.Curse2 !== "" && (card.CurseCharges2SpecialValue1 || card.CurseCharges2SpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse2);
-            };
-            if (card.Curse3 !== "" && (card.CurseCharges3SpecialValue1 || card.CurseCharges3SpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse3);
-            };
-            if (str5 !== "") {
-                if (card.TargetSide === "Self") {
-                    desc += `<p>Suffer ` + str5 + `</p>`;
-                } else {
-                    desc += `<p>Apply ` + str5 + `</p>`;
-                };
-            };
-
-            str5 = "";
-            if (card.CurseSelf !== "" && (card.CurseChargesSpecialValue1 || card.CurseChargesSpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf);
-            };
-            if (card.CurseSelf2 !== "" && (card.CurseCharges2SpecialValue1 || card.CurseCharges2SpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf2);
-            };
-            if (card.CurseSelf3 !== "" && (card.CurseCharges3SpecialValue1 || card.CurseCharges3SpecialValueGlobal)) {
-                str5 += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf3);
-            };
-            if (str5 !== "") {
-                if (card.TargetSide === "Self") {
-                    desc += `<p>Suffer ` + str5 + `</p>`;
-                } else { // this section is redundant because it's cardsYouSuffer either way :D       if (!(card.Damage > 0 || card.Damage2 > 0 || card.DamageSelf > 0 || card.DamageSelf2 > 0)) {
-                    desc += `<p>You suffer ` + str5 + `</p>`;
-                };
-            };
-        };
-        if (card.Heal > 0 && (card.HealSpecialValue1 || card.HealSpecialValueGlobal)) {
-            desc += `<p>Heal <span style="color: var(--meds-color-heal);">X</span>` + inlineIconHTML("heal") + `</p>`;
-        };
-        if (card.HealSelf > 0 && (card.HealSelfSpecialValue1 || card.HealSelfSpecialValueGlobal)) {
-            desc += `<p>Self heal <span style="color: var(--meds-color-heal);">X</span>` + inlineIconHTML("heal") + `</p>`;
-        };
-        // look, I've separated SpecialValue2 out entirely because I don't want it to fall over if the devs have something else in AtO handling it, but ideally this would be fully integrated and we'd have X/Y/Z.
-        // if you get excited when refactoring, consider building that!
-        // (also consider a descriptionbuilder based on textSuffer, textGrant, textDeal, textHeal, etc)
-        if (flag2 && card.SpecialValue2 !== "None") {
-            // transform + do something else
-            var aTarget = "";
-            var aSelf = "";
-            var cTarget = "";
-            var cSelf = "";
-            if (card.Aura !== "" && card.AuraChargesSpecialValue2) {
-                aTarget += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura);
-            };
-            if (card.Aura2 !== "" && card.AuraCharges2SpecialValue2) {
-                if (card.Aura === card.Aura2) {
-                    aTarget += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura) + `+`;
-                };
-                aTarget += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura2);
-            };
-            if (card.Aura3 !== "" && card.AuraCharges3SpecialValue2) {
-                if (card.Aura === card.Aura3) {
-                    aTarget += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura) + `+`;
-                };
-                if (card.Aura2 === card.Aura3) {
-                    aTarget += `<span style="color: var(--meds-color-aura);">` + card.Aura2Charges + `</span>` + inlineIconHTML(card.Aura2) + `+`;
-                };
-                aTarget += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.Aura3);
-            };
-            if (card.AuraSelf !== "" && card.AuraChargesSpecialValue2) {
-                aSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf);
-            };
-            if (card.AuraSelf2 !== "" && card.AuraSelfCharges2SpecialValue2) {
-                if (card.AuraSelf === card.AuraSelf2) {
-                    aSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.AuraSelf) + `+`;
-                };
-                aSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf2);
-            };
-            if (card.AuraSelf3 !== "" && card.AuraSelfCharges3SpecialValue2) {
-                if (card.AuraSelf === card.AuraSelf3) {
-                    aSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.AuraSelf) + `+`;
-                };
-                if (card.AuraSelf2 === card.AuraSelf3) {
-                    aSelf += `<span style="color: var(--meds-color-aura);">` + card.Aura2Charges + `</span>` + inlineIconHTML(card.AuraSelf2) + `+`;
-                };
-                aSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf3);
-            };
-
-            if (card.Curse !== "" && card.CurseChargesSpecialValue2) {
-                cTarget += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse);
-            };
-            if (card.Curse2 !== "" && card.CurseCharges2SpecialValue2) {
-                if (card.Curse === card.Curse2) {
-                    cTarget += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.Curse) + `+`;
-                };
-                cTarget += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse2);
-            };
-            if (card.Curse3 !== "" && card.CurseCharges3SpecialValue2) {
-                if (card.Curse === card.Curse3) {
-                    cTarget += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.Curse) + `+`;
-                };
-                if (card.Curse2 === card.Curse3) {
-                    cTarget += `<span style="color: var(--meds-color-curse);">` + card.Curse2Charges + `</span>` + inlineIconHTML(card.Curse2) + `+`;
-                };
-                cTarget += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.Curse3);
-            };
-            if (card.CurseSelf !== "" && card.CurseChargesSpecialValue2) {
-                cSelf += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf);
-            };
-            if (card.CurseSelf2 !== "" && card.CurseSelfCharges2SpecialValue2) {
-                if (card.CurseSelf === card.CurseSelf2) {
-                    cSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.CurseSelf) + `+`;
-                };
-                cSelf += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf2);
-            };
-            if (card.CurseSelf3 !== "" && card.CurseSelfCharges3SpecialValue2) {
-                if (card.CurseSelf === card.CurseSelf3) {
-                    cSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.CurseSelf) + `+`;
-                };
-                if (card.CurseSelf2 === card.CurseSelf3) {
-                    cSelf += `<span style="color: var(--meds-color-curse);">` + card.Curse2Charges + `</span>` + inlineIconHTML(card.CurseSelf2) + `+`;
-                };
-                cSelf += `<span style="color: var(--meds-color-curse);">X</span>` + inlineIconHTML(card.CurseSelf3);
-            };
-
-            if (aTarget !== "") {
-                bTransformAnd = true;
-                if (card.TargetSide === "Self") {
-                    aSelf += aTarget;
-                } else {
-                    desc += `<p>Grant ` + aTarget + `</p>`;
-                };
-            };
-            if (aSelf !== "") {
-                bTransformAnd = true;
-                desc += `<p>Gain ` + aSelf + `</p>`;
-            };
-            if (cTarget !== "") {
-                bTransformAnd = true;
-                if (card.TargetSide === "Self") {
-                    cSelf += cTarget;
-                } else {
-                    desc += `<p>Apply ` + cTarget + `</p>`;
-                };
-            };
-            if (cSelf !== "") {
-                bTransformAnd = true;
-                desc += `<p>Suffer ` + cSelf + `</p>`;
-            };
-        };
-        if (bTransformAnd) {
-            var mod = 0;
-            if (card.SpecialValueModifier2 > 0) {
-                mod = card.SpecialValueModifier2 / 100;
-            };
-            str5 = "";
-            if (card.SpecialValue2 === "AuraCurseYours") {
-                str5 += `X equals your` + inlineIconHTML(card.SpecialAuraCurseName2);
-            } else if (card.SpecialValue2 === "AuraCurseTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + inlineIconHTML(card.SpecialAuraCurseName2);
-            };
-            if (card.SpecialValue2 === "HealthYours") {
-                str5 += `X equals your HP`;
-            } else if (card.SpecialValue2 === "HealthTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` HP`;
-            };
-            if (card.SpecialValue2 === "CardsHand") {
-                str5 += `X equals your hand` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsDeck") {
-                str5 += `X equals your draw&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsDiscard") {
-                str5 += `X equals your discard&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsVanish") {
-                str5 += `X equals your vanish&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsDeckTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` draw&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsDiscardTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` discard&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValue2 === "CardsVanishTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` vanish&nbsp;pile` + inlineIconHTML("card");
-            };
-            if (str5 !== "") {
-                desc += `<p style="color: var(--meds-color-system); font-size: 70%; line-height: 60%; font-weight: 600;">(` + str5 + (mod > 0 && mod != 1 ? "x" + parseFloat(mod.toFixed(2)) : "") + `)</p>`;
-            };
-        };
-        if (!flag1 && !flag2) {
-            var mod = 0;
-            if (card.SpecialValueModifierGlobal > 0) {
-                mod = card.SpecialValueModifierGlobal / 100;
-            } else if (card.SpecialValueModifier1 > 0) {
-                mod = card.SpecialValueModifier1 / 100;
-            };
-            str5 = "";
-            if (card.SpecialValue1 === "AuraCurseYours") {
-                str5 += `X equals your` + inlineIconHTML(card.SpecialAuraCurseName1);
-            } else if (card.SpecialValue1 === "AuraCurseTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + inlineIconHTML(card.SpecialAuraCurseName1);
-            } else if (card.SpecialValueGlobal === "AuraCurseYours") {
-                str5 += `X equals your` + inlineIconHTML(card.SpecialAuraCurseNameGlobal);
-            } else if (card.SpecialValueGlobal === "AuraCurseTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + inlineIconHTML(card.SpecialAuraCurseNameGlobal);
-            };
-            if (card.SpecialValueGlobal === "HealthYours" || card.SpecialValue1 === "HealthYours") {
-                str5 += `X equals your HP`;
-            } else if (card.SpecialValue1 === "HealthTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` HP`;
-            };
-            if (card.SpecialValueGlobal === "SpeedYours" || card.SpecialValue1 === "SpeedYours" || card.SpecialValue2 === "SpeedYours") {
-                str5 += `X equals your speed`;
-            } else if (card.SpecialValueGlobal === "SpeedTarget" || card.SpecialValue1 === "SpeedTarget" || card.SpecialValue2 === "SpeedTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` speed`;
-            } else if (card.SpecialValueGlobal === "SpeedDifference" || card.SpecialValue1 === "SpeedDifference" || card.SpecialValue2 === "SpeedDifference") {
-                str5 += `X equals speed difference between you and the target`;
-            } else if (card.SpecialValueGlobal === "DiscardedCards" || card.SpecialValue1 === "DiscardedCards" || card.SpecialValue2 === "DiscardedCards") {
-                if (card.DiscardCardPlace === "Vanish") {
-                    str5 += `X equals vanished` + inlineIconHTML("card");
-                } else {
-                    str5 += `X equals discarded` + inlineIconHTML("card");
-                };
-            } else if (card.SpecialValueGlobal === "VanishedCards" || card.SpecialValue1 === "VanishedCards" || card.SpecialValue2 === "VanishedCards") {
-                str5 += `X equals vanished` + inlineIconHTML("card");
-            };
-            if (card.SpecialValueGlobal === "CardsHand" || card.SpecialValue1 === "CardsHand" || card.SpecialValue2 === "CardsHand") {
-                str5 += `X equals your hand` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsDeck" || card.SpecialValue1 === "CardsDeck" || card.SpecialValue2 === "CardsDeck") {
-                str5 += `X equals your draw&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsDiscard" || card.SpecialValue1 === "CardsDiscard" || card.SpecialValue2 === "CardsDiscard") {
-                str5 += `X equals your discard&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsVanish" || card.SpecialValue1 === "CardsVanish" || card.SpecialValue2 === "CardsVanish") {
-                str5 += `X equals your vanish&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsDeckTarget" || card.SpecialValue1 === "CardsDeckTarget" || card.SpecialValue2 === "CardsDeckTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` draw&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsDiscardTarget" || card.SpecialValue1 === "CardsDiscardTarget" || card.SpecialValue2 === "CardsDiscardTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` discard&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "CardsVanishTarget" || card.SpecialValue1 === "CardsVanishTarget" || card.SpecialValue2 === "CardsVanishTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` vanish&nbsp;pile` + inlineIconHTML("card");
-            } else if (card.SpecialValueGlobal === "MissingHealthYours" || card.SpecialValue1 === "MissingHealthYours" || card.SpecialValue2 === "MissingHealthYours") {
-                str5 += `X equals your missing health`;
-            } else if (card.SpecialValueGlobal === "MissingHealthTarget" || card.SpecialValue1 === "MissingHealthTarget" || card.SpecialValue2 === "MissingHealthTarget") {
-                str5 += `X equals ` + (card.TargetSide === "Self" ? "your" : "target") + ` missing health`;
-            };
-            if (str5 !== "") {
-                desc += `<p style="color: var(--meds-color-system); font-size: 70%; line-height: 60%; font-weight: 600;">(` + str5 + (mod > 0 && mod != 1 ? "x" + parseFloat(mod.toFixed(2)) : "") + `)</p>`;
-            };
-        };
-        if (card.SelfHealthLoss > 0 && card.SelfHealthLossSpecialGlobal) {
-            desc += `<p>Lose <span style="color: var(--meds-color-damage);">X HP</span></p>`;
-        };
-
-
-        if (transform != "") { purgeTarget = purgeTarget.replaceAll(inlineIconHTML(transform), ""); };
-        if (purgeTarget != "" && !(card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None")) {
-            desc += `<p>Purge ` + (card.TargetSide == "Self" ? "your " : "") + purgeTarget + `</p>`;
-        };
-        if (transform != "") { dispelTarget = dispelTarget.replaceAll(inlineIconHTML(transform), ""); };
-        if (dispelTarget != "" && !(card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None")) {
-            desc += `<p>Dispel ` + (card.TargetSide == "Self" ? "your " : "") + dispelTarget + `</p>`;
-        };
-        if (card.HealAuraCurseSelf != "" && !(card.SpecialValue1 === "None" && card.SpecialValue2 === "None" && card.SpecialValueGlobal === "None") && card.HealAuraCurseSelf !== transform) {
-            if (Object.keys(Enums.Aura).includes(card.HealAuraCurseSelf)) {
-                desc += `<p>Purge your ` + inlineIconHTML(card.HealAuraCurseSelf) + `</p>`;
-            } else {
-                desc += `<p>Dispel your ` + inlineIconHTML(card.HealAuraCurseSelf) + `</p>`;
-            };
-        };
-
-        var auraTarget = "";
-        var curseTarget = "";
-        var auraSelf = "";
-        var curseSelf = "";
-        var damageSides = "";
-        if (card.EnergyRecharge > 0) {
-            auraSelf += `<span style="color: var(--meds-color-system);">` + card.EnergyRecharge + `</span>` + inlineIconHTML("energy");
-        };
-
-        if (card.DamageSelf > 0) {
-            if (card.DamageSpecialValueGlobal || card.DamageSpecialValue1 || card.DamageSpecialValue2) {
-                curseSelf += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType);
-            } else {
-                curseSelf += `<span style="color: var(--meds-color-damage);">` + card.DamageSelf + `</span>` + inlineIconHTML(card.DamageType);
-            };
-        };
-        if (card.DamageSelf2 > 0) {
-            if (card.Damage2SpecialValueGlobal || card.Damage2SpecialValue1 || card.Damage2SpecialValue2) {
-                curseSelf += `<span style="color: var(--meds-color-damage);">X</span>` + inlineIconHTML(card.DamageType2);
-            } else {
-                curseSelf += `<span style="color: var(--meds-color-damage);">` + card.DamageSelf2 + `</span>` + inlineIconHTML(card.DamageType2);
-            };
-        };
-        if (card.Aura !== "" && card.AuraCharges > 0 && card.Aura !== theAura) {
-            if (card.TargetSide === "Self") {
-                auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura);
-            } else {
-                auraTarget += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.Aura);
-            };
-        };
-        if (card.Aura2 !== "" && card.AuraCharges2 > 0 && card.Aura2 !== theAura) {
-            if (card.TargetSide === "Self") {
-                auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges2 + `</span>` + inlineIconHTML(card.Aura2);
-            } else {
-                auraTarget += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges2 + `</span>` + inlineIconHTML(card.Aura2);
-            };
-        };
-        if (card.Aura3 !== "" && card.AuraCharges3 > 0 && card.Aura3 !== theAura) {
-            if (card.TargetSide === "Self") {
-                auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges3 + `</span>` + inlineIconHTML(card.Aura3);
-            } else {
-                auraTarget += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges3 + `</span>` + inlineIconHTML(card.Aura3);
-            };
-        };
-        if (!flag1) {
-            if (card.AuraSelf !== "" && (card.AuraChargesSpecialValue1 || card.AuraChargesSpecialValueGlobal)) {
-                auraSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf);
-            };
-            if (card.AuraSelf2 !== "" && (card.AuraCharges2SpecialValue1 || card.AuraCharges2SpecialValueGlobal)) {
-                auraSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf2);
-            };
-            if (card.AuraSelf3 !== "" && (card.AuraCharges3SpecialValue1 || card.AuraCharges3SpecialValueGlobal)) {
-                auraSelf += `<span style="color: var(--meds-color-aura);">X</span>` + inlineIconHTML(card.AuraSelf3);
-            };
-        }
-        if (card.Curse != "" && card.CurseCharges > 0) {
-            if (card.TargetSide === "Self") {
-                curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.Curse);
-            } else {
-                curseTarget += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.Curse);
-            };
-        };
-        if (card.Curse2 != "" && card.CurseCharges2 > 0) {
-            if (card.TargetSide === "Self") {
-                curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges2 + `</span>` + inlineIconHTML(card.Curse2);
-            } else {
-                curseTarget += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges2 + `</span>` + inlineIconHTML(card.Curse2);
-            };
-        };
-        if (card.Curse3 != "" && card.CurseCharges3 > 0) {
-            if (card.TargetSide === "Self") {
-                curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges3 + `</span>` + inlineIconHTML(card.Curse3);
-            } else {
-                curseTarget += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges3 + `</span>` + inlineIconHTML(card.Curse3);
-            };
-        };
-        if (auraTarget != "") {
-            desc += `<p>` + (card.TargetSide == "Self" ? "Gain" : "Grant") + ` ` + auraTarget + `</p>`;
-        };
-        if (curseTarget != "") {
-            desc += `<p>` + (card.TargetSide == "Self" ? "Suffer" : "Apply") + ` ` + curseTarget + `</p>`;
-        };
-        if (card.AuraSelf != "" && card.AuraCharges > 0) {
-            auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges + `</span>` + inlineIconHTML(card.AuraSelf);
-        };
-        if (card.AuraSelf2 != "" && card.AuraCharges2 > 0) {
-            auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges2 + `</span>` + inlineIconHTML(card.AuraSelf2);
-        };
-        if (card.AuraSelf3 != "" && card.AuraCharges3 > 0) {
-            auraSelf += `<span style="color: var(--meds-color-aura);">` + card.AuraCharges3 + `</span>` + inlineIconHTML(card.AuraSelf3);
-        };
-        if (card.CurseSelf != "" && card.CurseCharges > 0) {
-            curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges + `</span>` + inlineIconHTML(card.CurseSelf);
-        };
-        if (card.CurseSelf2 != "" && card.CurseCharges2 > 0) {
-            curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges2 + `</span>` + inlineIconHTML(card.CurseSelf2);
-        };
-        if (card.CurseSelf3 != "" && card.CurseCharges3 > 0) {
-            curseSelf += `<span style="color: var(--meds-color-curse);">` + card.CurseCharges3 + `</span>` + inlineIconHTML(card.CurseSelf3);
-        };
-        if (auraSelf != "") {
-            desc += `<p>` + (card.TargetSide == "Self" ? "Gain" : "You gain") + ` ` + auraSelf + `</p>`;
-        };
-        if (curseSelf != "") {
-            desc += `<p>` + (card.TargetSide == "Self" ? "Suffer" : "You suffer") + ` ` + curseSelf + `</p>`;
-        };
-        if (card.Heal > 0 && !card.HealSpecialValue1 && !card.HealSpecialValueGlobal) {
-            desc += `<p>` + (card.TargetSide == "Self" ? "Self heal" : "Heal") + ` <span style="color: var(--meds-color-heal);">` + card.Heal + `</span>` + inlineIconHTML("heal") + `</p>`;
-        };
-        if (card.HealSelf > 0 && !card.HealSelfSpecialValue1 && !card.HealSelfSpecialValueGlobal) {
-            desc += `<p>Self heal <span style="color: var(--meds-color-heal);">` + card.HealSelf + `</span>` + inlineIconHTML("heal") + `</p>`;
-        };
-        if (card.EnergyRecharge < 0) {
-            desc += `<p>Lose <span style="color: var(--meds-color-system);">` + Math.abs(card.EnergyRecharge) + `</span>` + inlineIconHTML("energy") + `</p>`;
-        };
-        if (card.DamageSides > 0) {
-            damageSides += `<span style="color: var(--meds-color-damage);">` + card.DamageSides + `</span>` + inlineIconHTML(card.DamageType);
-        };
-        if (card.DamageSides2 > 0) {
-            damageSides += `<span style="color: var(--meds-color-damage);">` + card.DamageSides2 + `</span>` + inlineIconHTML(card.DamageType2);
-        };
-
-        if (damageSides !== "") {
-            desc += `<p>Target sides ` + damageSides + `</p>`;
-        };
-        if (card.HealSides > 0) {
-            desc += `<p>Heal sides <span style="color: var(--meds-color-heal);">` + card.HealSides + `</span>` + inlineIconHTML("heal") + `</p>`;
-        };
-
+        desc += describeCardEffects(card, values);
         if (card.KillPet) {
             desc += `<p>Kill hero's pet (<span style="color: var(--meds-color-damage);">you&nbsp;monster!</span>)</p>`;
         };
@@ -13170,8 +12791,8 @@ async function generateCardSVG(card) {
             desc += `<p><span style="color: var(--meds-color-repeat);">[OC]</span>&nbsp;Deal&nbsp;<span style="color: var(--meds-color-damage);">` + card.DamageEnergyBonus + `</span>` + inlineIconHTML(card.DamageType) + `</p>`;
         };
         // overcharge auracurse
-        auraTarget = "";
-        curseTarget = "";
+        let auraTarget = "";
+        let curseTarget = "";
         // I'm pretty sure this could be better. v. repetitive.
         if (card.AcEnergyBonus != "" && card.AcEnergyBonusQuantity > 0) {
             if (card.TargetSide == "Self") {
@@ -13259,19 +12880,338 @@ async function generateCardSVG(card) {
             desc += `<p>Escapes</p>`;
         };
     };
+    desc += advancedEffects.describe(card);
     cardHTML += desc + `</div></div></foreignObject>` + ((!bItem || bEnch) && card.CardClass != "Monster" ? (`<text class="svg-text-energy" x="90" y="105" text-anchor="middle" dominant-baseline="middle">` + card.EnergyCost + `</text>`) : "") + `</g>
                     </svg>`;
     return cardHTML;
 };
 
+function cardEffectValues(card) {
+    const formulas = new Map();
+    function symbol(effect) {
+        const slot = ["Global", "1", "2"].find(key => card[specialValueKey(effect, key)]);
+        if (!slot) return "";
+        let type = card["SpecialValue" + slot];
+        const name = card["SpecialAuraCurseName" + slot] || "";
+        const modifier = parseFloatNoNaN(card["SpecialValueModifier" + slot]);
+        return formula(type, name, modifier);
+    }
+    function formula(type, name, modifier) {
+        if (type === "DiscardedCards" && card.DiscardCardPlace === "Vanish") type = "VanishedCards";
+        const signature = JSON.stringify([type, name, modifier]);
+        if (!formulas.has(signature)) {
+            const letter = ["X", "Y", "Z"][formulas.size] || `X${formulas.size + 1}`;
+            let source = Object.hasOwn(Enums.CardSpecialValue, type) ? Enums.CardSpecialValue[type] : "";
+            let icon = "";
+            if (type === "AuraCurseYours" || type === "AuraCurseTarget") {
+                icon = inlineIconHTML(name);
+                if (icon) source = type === "AuraCurseYours" || card.TargetSide === "Self" ? "Your stacks" : "Target stacks";
+            } else if (type === "AuraCurseFrontEnemy" || type === "AuraCurseAllEnemies") {
+                icon = inlineIconHTML(name);
+            } else if (type === "None") {
+                source = card.SpecialCardEnum === "MindSpike" ? "Nightmare Echoes played" : "";
+            }
+            const factor = type === "TotalCursesTarget" || type === "None" ? modifier : modifier / 100;
+            const multiplier = factor === 1 || !modifier ? "" : " × " + Number(factor.toFixed(8));
+            const text = source ? `${letter} = <span>${source}</span>${icon}${multiplier}` : "";
+            formulas.set(signature, { letter, text });
+        }
+        return formulas.get(signature).letter;
+    }
+    function amount(effect, color, field = effect) {
+        const override = effect === "DrawCard" ? card.NativeEffects?.DrawFormula : effect === "SelfHealthLoss" ? card.NativeEffects?.SelfHealthLossFormula : null;
+        const base = Math.abs(Number(card[field]) || 0);
+        const quantity = override ? advancedEffects.nativeAmount(override, base, {formula}) : symbol(effect) || base;
+        return `<span style="color: var(--meds-color-${color});">${quantity}</span>`;
+    }
+    function notes() {
+        return [...formulas.values()].filter(formula => formula.text).map(formula =>
+            `<p style="color: var(--meds-color-system); font-size: 70%; line-height: 1.1; font-weight: 600;">(${formula.text})</p>`).join("");
+    }
+    return { symbol, formula, amount, notes };
+}
+
+function describeCardEffects(card, values) {
+    const self = card.TargetSide === "Self";
+    let desc = "";
+    function line(verb, content) {
+        if (content) desc += `<p>${verb} ${content}</p>`;
+    }
+    function damage(destination) {
+        let result = "";
+        for (const suffix of ["", "2"]) {
+            const field = destination + suffix;
+            const type = card["DamageType" + suffix];
+            if (!(card[field] > 0) && !(destination === "Damage" && type && type !== "None" && values.symbol(field))) continue;
+            if (result && type === card.DamageType) result += "+";
+            result += values.amount("Damage" + suffix, "damage", field) + inlineIconHTML(type);
+        }
+        return result;
+    }
+    line("Deal", damage("Damage"));
+    if (card.HealSelfPerDamageDonePercent > 0) line("Heal yourself for", card.HealSelfPerDamageDonePercent + "% of the damage done");
+    if (card.SelfHealthLoss > 0 || card.NativeEffects?.SelfHealthLossFormula || values.symbol("SelfHealthLoss")) line("Lose", values.amount("SelfHealthLoss", "damage") + " HP");
+
+    function charges(kind, own) {
+        const color = kind.toLowerCase();
+        const combined = new Map();
+        for (const suffix of ["", "2", "3"]) {
+            const name = card[kind + (own ? "Self" : "") + suffix];
+            const effect = kind + "Charges" + suffix;
+            if (!name || !(card[effect] > 0 || values.symbol(effect))) continue;
+            const previous = combined.get(name);
+            combined.set(name, (previous ? previous + "+" : "") + values.amount(effect, color));
+        }
+        return [...combined].map(([name, amount]) => amount + inlineIconHTML(name)).join("");
+    }
+    const aura = charges("Aura", false);
+    const curse = charges("Curse", false);
+    if (!self) {
+        line("Grant", aura);
+        line(card.SpecialValueGlobal === "TotalCursesTarget" ? "Convert all curses into" : "Apply", curse);
+    }
+    const energy = card.EnergyRecharge || card.EnergyRechargeSpecialValueGlobal ? values.amount("EnergyRecharge", "system") + inlineIconHTML("energy") : "";
+    line(self ? "Gain" : "You gain", (card.EnergyRecharge < 0 ? "" : energy) + (self ? aura : "") + charges("Aura", true));
+    line(self ? "Suffer" : "You suffer", damage("DamageSelf") + (self ? curse : "") + charges("Curse", true));
+    if (card.Heal > 0 || values.symbol("Heal")) line(self ? "Self heal" : "Heal", values.amount("Heal", "heal") + inlineIconHTML("heal"));
+    if (card.HealSelf > 0 || values.symbol("HealSelf")) line("Self heal", values.amount("HealSelf", "heal") + inlineIconHTML("heal"));
+    if (card.EnergyRecharge < 0) line("Lose", energy);
+    line("Target sides", damage("DamageSides"));
+    if (card.HealSides > 0) line("Heal sides", values.amount("HealSides", "heal") + inlineIconHTML("heal"));
+    return desc + advancedEffects.describeRows(card, values) + values.notes();
+}
+
+function itemTargetText(key) {
+    const targets = {
+        AllEnemy: "all monsters", AllHero: "all heroes", RandomHero: "a random hero", RandomEnemy: "a random monster",
+        HighestFlatHpEnemy: "the highest HP monster", LowestFlatHpEnemy: "the lowest HP monster",
+        HighestFlatHpHero: "the highest HP hero", LowestFlatHpHero: "the lowest HP hero",
+        LowestBlockHero: "the hero with least Block", Random: "a random character", CurrentTarget: "the current target"
+    };
+    if (Object.hasOwn(targets, key)) return " to " + targets[key];
+    if (key && !["Self", "None"].includes(key) && Object.hasOwn(Enums.ItemTarget, key)) return ` <span>${Enums.ItemTarget[key]}</span>`;
+    return "";
+}
+
 function inlineIconHTML(iconName) {
-    // 1.7.6 导出里部分图标字段是 null/None/空串，直接拼路径会得到破损图标。
-    if (iconName == null) return "";
-    iconName = String(iconName);
-    if (!iconName || iconName === "null" || iconName === "None" || iconName === "undefined") return "";
-    // 图标文件名统一小写（GitHub Pages 等 Linux 托管区分大小写），显示名仍用原枚举值。
-    return `<img src="AtO_images/icon_` + String(iconName).toLowerCase() + `.png" class="img-fluid" style="max-height: 3rem; position: relative; bottom: 7px;" alt="` + iconName + `"/>`;
+    const key = String(iconName || "").trim().toLowerCase();
+    if (!/^[a-z0-9_-]+$/.test(key) || ["null", "none", "undefined"].includes(key)) return "";
+    const label = Enums.Aura[key] || Enums.Curse[key] || key.charAt(0).toUpperCase() + key.slice(1);
+    return `<img src="AtO_images/icon_${key}.${key === 'charm' ? 'svg' : 'png'}" class="img-fluid" style="max-height: 3rem; position: relative; bottom: 7px;" alt="${label}" title="${label}"/>`;
 };
+
+function cardExportSnapshot(card) {
+    if (!card || typeof card !== "object") return card;
+    const snapshot = Object.assign({}, card);
+    snapshot.KeyNotes = normalizedKeyNotes(card);
+    return snapshot;
+}
+
+function normalizedKeyNotes(card) {
+    if (!card || typeof card !== "object") return [];
+    card = cardCaseClean(card);
+    const notes = [];
+    const seen = new Set();
+    const valid = new Set(Object.keys(window.ATO_GAME_DATA.keywords));
+    const auraIds = new Set(Object.keys(Enums.Aura || {}).map(key => key.toLowerCase()));
+    const curseIds = new Set(Object.keys(Enums.Curse || {}).map(key => key.toLowerCase()));
+    const cleanNote = value => {
+        if (typeof value !== "string") return "";
+        const text = value.trim();
+        return ["", "none", "null", "undefined"].includes(text.toLowerCase()) ? "" : text;
+    };
+    const addNote = value => {
+        const text = cleanNote(value);
+        if (!text) return;
+        const folded = text.toLowerCase();
+        if (!valid.has(folded) && (auraIds.has(folded) || curseIds.has(folded))) return;
+        if (seen.has(folded)) return;
+        seen.add(folded);
+        notes.push(valid.has(folded) ? folded : text);
+    };
+    const addStatus = value => {
+        const name = cleanNote(value).toLowerCase();
+        const id = name === "sighthero" ? "sight" : name;
+        if (valid.has(id)) addNote(id);
+    };
+    const existingNotes = Array.isArray(card.KeyNotes)
+        ? card.KeyNotes
+        : (typeof card.KeyNotes === "string" ? card.KeyNotes.split(",") : []);
+    existingNotes.forEach(addNote);
+    const nativeEffects = card.NativeEffects || {};
+    const current = advancedEffects.previewCard(card);
+    const formulas = [];
+    const statusEffects = [];
+    function formulaFor(effect) {
+        const slot = ["Global", "1", "2"].find(key => card[specialValueKey(effect, key)] === true);
+        if (!slot) return null;
+        return {ValueType: card["SpecialValue" + slot], AuraCurseName: card["SpecialAuraCurseName" + slot], Modifier: card["SpecialValueModifier" + slot], Operation: "REPLACE"};
+    }
+    function collectFormula(value, effect) {
+        if (!activeSpecialValue(value)) return;
+        formulas.push({value, effect});
+        addStatus(value.AuraCurseName);
+    }
+    function collectConditions(source) {
+        if (!source || typeof source !== "object") return;
+        for (const [key, value] of Object.entries(source)) {
+            if (/^(RequiredTargetAuraCurse2?|IgnoreBlockRequireTargetAuraCurse|TargetRequiresAuraCurse)$/.test(key)) addStatus(value);
+            if (/Stanza(?:Lead)?$/.test(key) && Number(value) >= 1 && Number(value) <= 3) {
+                const enemy = card.CardClass === "Monster" || card.TargetSide === "Enemy" && key !== "GrantStanza";
+                addNote((enemy ? "stanzaenemy" : "stanza") + ["", "i", "ii", "iii"][Number(value)]);
+            }
+        }
+    }
+    collectConditions(card);
+    for (const kind of ["Aura", "Curse"]) {
+        const key = kind === "Aura" ? "Auras" : "Curses";
+        const entries = Array.isArray(nativeEffects[key]) ? nativeEffects[key] : [];
+        if (!Array.isArray(nativeEffects[key])) {
+            for (const suffix of ["", "2", "3"]) for (const self of ["", "Self"]) {
+                const id = current[kind + self + suffix];
+                if (id) entries.push({[kind]: id, Target: self || "Target", SpecialValue: formulaFor(kind + "Charges" + suffix)});
+            }
+        }
+        for (const entry of entries) {
+            if (!entry || typeof entry !== "object") continue;
+            const id = cleanNote(entry[kind]).toLowerCase();
+            addStatus(id);
+            statusEffects.push({id, target: entry.Target || "Target", value: entry.SpecialValue});
+            collectFormula(entry.SpecialValue, kind);
+            collectConditions(entry);
+        }
+    }
+    for (const [key, effects] of [["DamageOriginal", ["Damage", "Damage2"]], ["HealEffects", ["Heal", "HealSelf"]], ["EnergyRecharges", ["EnergyRecharge"]]]) {
+        if (Array.isArray(nativeEffects[key])) {
+            for (const entry of nativeEffects[key]) {
+                collectFormula(entry?.SpecialValue ?? entry?.EnergyRechargeSpecialValue, key);
+                collectConditions(entry);
+            }
+        } else {
+            for (const effect of effects) collectFormula(formulaFor(effect), key);
+        }
+    }
+    collectFormula(nativeEffects.DrawFormula || formulaFor("DrawCard"), "DrawCard");
+    collectFormula(nativeEffects.SelfHealthLossFormula || formulaFor("SelfHealthLoss"), "SelfHealthLoss");
+    collectFormula(nativeEffects.CardSpecialValue, "CardSpecialValue");
+    const sameFormula = (left, right) => left && right &&
+        (left.ValueType || left.Value || "None") === (right.ValueType || right.Value || "None") &&
+        cleanNote(left.AuraCurseName).toLowerCase() === cleanNote(right.AuraCurseName).toLowerCase() &&
+        Number(left.Modifier || 0) === Number(right.Modifier || 0) && (left.Operation || "REPLACE") === (right.Operation || "REPLACE");
+    function isTransform(id) {
+        if (Number(card.HealAuraCurseSelfPercent) > 0) return false;
+        return statusEffects.some(entry => {
+            const value = entry.value;
+            if (!activeSpecialValue(value) || (value.Operation || "REPLACE") !== "REPLACE" || cleanNote(value.AuraCurseName).toLowerCase() !== id) return false;
+            if (formulas.some(formula => ["DamageOriginal", "HealEffects"].includes(formula.effect) && sameFormula(value, formula.value))) return false;
+            const self = entry.target === "Self" || entry.target === "Target" && card.TargetSide === "Self";
+            const type = value.ValueType || value.Value;
+            if (entry.target === "Self" && type === "AuraCurseTarget" || type !== "AuraCurseTarget" && !(type === "AuraCurseYours" && self)) return false;
+            const clears = self ? card.HealAuraCurseSelf === id : ["HealAuraCurseName", "HealAuraCurseName2", "HealAuraCurseName3", "HealAuraCurseName4"].some(key => card[key] === id);
+            return entry.id !== id ? clears : clears ? Number(value.Modifier) < 100 : [100, 200].includes(Number(value.Modifier));
+        });
+    }
+    const addStatusWithClear = value => {
+        const text = cleanNote(value).toLowerCase();
+        if (!text) return;
+        addStatus(text);
+        const percent = Number(card.HealAuraCurseSelfPercent) || 0;
+        if (!isTransform(text) && (!card.HealAuraCurseSelf || percent === 0 || percent === 100)) {
+            if (auraIds.has(text)) addNote("purge");
+            else if (curseIds.has(text)) addNote("dispel");
+        }
+    };
+
+    if (Number(card.EffectRepeat) > 1) {
+        if (card.EffectRepeatTarget === "Chain") addNote("chain");
+        else if (card.EffectRepeatTarget === "NoRepeat") addNote(Number(card.EffectRepeatModificator) > 0 ? "jump(bonus%)" : "jump");
+        else addNote("repeat");
+    };
+    if (Number(card.EffectRepeatMaxBonus) > 0) addNote("repeatupto");
+    if (card.Innate) addNote("innate");
+    if (card.Vanish) addNote("vanish");
+    if (Array.isArray(nativeEffects.EnergyRecharges) ? nativeEffects.EnergyRecharges.length > 0 : Number(card.EnergyRecharge) !== 0 || card.EnergyRechargeSpecialValueGlobal) addNote("energy");
+    if (Number(card.DamageEnergyBonus) > 0 || Number(card.HealEnergyBonus) > 0 ||
+        (card.AcEnergyBonus && card.AcEnergyBonus !== "None") || (card.AcEnergyBonus2 && card.AcEnergyBonus2 !== "None") ||
+        Number(card.AcEnergyBonusQuantity) > 0 || Number(card.AcEnergyBonus2Quantity) > 0) addNote("overcharge");
+    if (Number(card.StealAuras) > 0 || (Array.isArray(card.AuraCurseStealDatas) && card.AuraCurseStealDatas.length > 0)) addNote("steal");
+    if (Number(card.TransferCurses) !== 0) addNote("transfer");
+
+    if (Number(card.HealCurses) !== 0) addNote("dispel");
+    if (Number(card.DispelAuras) !== 0) addNote("purge");
+    const selfClear = cleanNote(card.HealAuraCurseSelf).toLowerCase();
+    if (selfClear) addStatusWithClear(selfClear);
+    ["HealAuraCurseName", "HealAuraCurseName2", "HealAuraCurseName3", "HealAuraCurseName4"].forEach(key => addStatusWithClear(card[key]));
+    for (const entry of statusChanges(card.AuraCurseReduceIncreaseDatas)) addStatus(entry.AuraCurse);
+    for (const entry of card.PercentPurges || []) {
+        addStatus(entry.AuraCurse);
+        if (Number(entry.Percent) >= 100) addStatusWithClear(entry.AuraCurse);
+    }
+    for (const entry of card.TeamReduceCurses || []) addStatus(entry.Curse);
+    for (const id of card.TeamHealAuraCurses || []) addStatusWithClear(id);
+    if ((Number(card.TeamHealCursesCount) || 0) !== 0 || card.TeamReduceCurses?.length) addNote("dispel");
+    for (const entry of card.AuraCurseStealDatas || []) addStatus(entry.AuraCurse);
+    if (card.NextCardEffects?.NextAttackCurse) addStatus(card.NextCardEffects.NextAttackCurse);
+
+    const itemObjects = [];
+    ["Item", "ItemEnchantment"].forEach(key => {
+        const value = card[key];
+        if (!value) return;
+        if (typeof value === "object") {
+            itemObjects.push(value);
+        } else if (typeof value === "string") {
+            try {
+                const parsed = JSON.parse(value);
+                if (parsed && typeof parsed === "object") itemObjects.push(parsed);
+            } catch (error) {}
+        };
+    });
+    itemObjects.forEach(item => {
+        item = normalizeItemObj(item);
+        collectConditions(item);
+        addStatus(item.TargetRequiresAuraCurse);
+        for (const entry of item.RandomChoiceOptions || []) addStatus(entry.AuraCurse);
+        if (item.UsedEnergy || Number(item.EnergyQuantity) > 0 || ["", "2", "3"].some(suffix => item["CharacterStatModified" + suffix] === "EnergyTurn")) addNote("energy");
+        if (Number(item.StealAuras) > 0) addNote("steal");
+        if ((Number(item.ChanceToDispel) > 0 && Number(item.ChanceToDispelNum) !== 0) || (Number(item.ChanceToDispelSelf) > 0 && Number(item.ChanceToDispelNumSelf) !== 0)) addNote("dispel");
+        if (Number(item.ChanceToPurge) > 0 && Number(item.ChanceToPurgeNum) !== 0) addNote("purge");
+        addStatus(item.AuraCurseSetted);
+        addStatus(item.AuraCurseSetted2);
+        addStatus(item.AuraCurseSetted3);
+        if (item.Vanish) addNote("vanish");
+        if (item.Resurge) addNote("repeat");
+        for (const slot of [1, 2, 3]) {
+            const gain = item["AuraCurseGain" + slot] ?? item["AuracurseGain" + slot];
+            const gainValue = Number(item["AuraCurseGainValue" + slot] ?? item["AuracurseGainValue" + slot]) || 0;
+            const special = item["AuraCurseGain" + slot + "SpecialValue"] ?? item["AuracurseGain" + slot + "SpecialValue"];
+            if (gain && (gainValue > 0 || special?.Use)) addStatus(gain);
+            const selfGain = item["AuraCurseGainSelf" + slot] ?? item["AuracurseGainSelf" + slot];
+            const selfValue = Number(item["AuraCurseGainSelfValue" + slot] ?? item["AuracurseGainSelfValue" + slot]) || 0;
+            if (selfGain && selfValue > 0) addStatus(selfGain);
+            const immune = item["AuraCurseImmune" + slot] ?? item["AuracurseImmune" + slot];
+            if (immune) addStatus(immune);
+            if (slot <= 2) {
+                const bonus = item["AuraCurseBonus" + slot] ?? item["AuracurseBonus" + slot];
+                if (bonus) addStatus(bonus);
+            };
+            const heal = item["AuraCurseHeal" + slot] ?? item["AuracurseHeal" + slot];
+            if (heal) addStatusWithClear(heal);
+        };
+    });
+
+    if (cleanNote(card.EffectRequired)) addStatus(card.EffectRequired);
+    if (Number(card.SelfKillHiddenSeconds) > 0) addNote("escapes");
+    if (card.CardType === "Echo_Spell" || card.CardTypeAux.includes("Echo_Spell") || itemObjects.some(item => item.Activation === "EchoSpellCastFinish" || item.CastedCardType === "Echo_Spell")) addNote("echospell");
+    if (card.Metamorph === true || card.Summon?.Metamorph === true || nativeEffects.Metamorph === true) addNote("metamorph");
+    if (card.SpecialCardEnum === "NightmareEcho" || card.SpecialCardEnum === "NightmareEchoTemplate") addNote(card.ID === "nightmareechoa" ? "nightmareechoa" : card.ID === "nightmareechob" ? "nightmareechob" : "nightmareecho");
+    if (card.SpecialCardEnum === "NightmareImage") addNote("nightmareimage");
+    if (card.SpecialCardEnum === "TransferPain") addNote("transferpain");
+    if (Number(card.AddCard) > 0 && card.AddCardFrom === "Game" && !card.AddCardId && card.AddCardPlace !== "Cast" &&
+        (card.AddCardList.length > 0 || Number(card.AddCardReducedCost) !== 0 && (Number(card.AddCardChoose) > 0 || card.AddCardType !== "None"))) addNote("discover");
+    if (Number(card.AddCard) > 0 && card.AddCardFrom === "Deck" && !card.AddCardId && (card.AddCardType !== "None" || Number(card.AddCardChoose) > 0 && Number(card.AddCardReducedCost) === -1)) addNote("reveal");
+    if (card.SummonUnit && Number(card.SummonUnitNum) > 0 || card.ExtraSummons?.some(entry => entry.SummonUnit)) addNote("summon");
+    return notes;
+}
 
 function generateCardObj() {
     var newCard = {};
@@ -13315,7 +13255,7 @@ function generateCardObj() {
         newCard.CardTypeAux = [];
     } else {
         newCard.CardClass = $("#select_card_class").val();
-        if (cardTypes.includes("Enchantment")) { newItem.IsEnchantment = true; };
+        newItem.IsEnchantment = hasEnchantmentFields();
         if (newCard.CardClass == "Boon" && !cardTypes.includes("Boon")) {
             if (cardTypes[0] == "None") {
                 cardTypes[0] = "Boon";
@@ -13336,8 +13276,8 @@ function generateCardObj() {
         } else {
             newCard.CardType = cardTypes[0];
             newCard.CardTypeAux = cardTypes.slice(1);
-            if (cardTypes.includes("Melee_Attack") || cardTypes.includes("Ranged_Attack")) { newCard.CardTypeAux[newCard.CardTypeAux.length] = "Attack"; }
-            if (cardTypes.includes("Song") || cardTypes.includes("Fire_Spell") || cardTypes.includes("Cold_Spell") || cardTypes.includes("Lightning_Spell") || cardTypes.includes("Mind_Spell") || cardTypes.includes("Shadow_Spell") || cardTypes.includes("Holy_Spell") || cardTypes.includes("Curse_Spell") || cardTypes.includes("Healing_Spell")) { newCard.CardTypeAux[newCard.CardTypeAux.length] = "Spell"; }
+            if ((cardTypes.includes("Melee_Attack") || cardTypes.includes("Ranged_Attack")) && !cardTypes.includes("Attack")) { newCard.CardTypeAux.push("Attack"); }
+            if (!cardTypes.includes("Spell") && ["Song", "Fire_Spell", "Cold_Spell", "Lightning_Spell", "Mind_Spell", "Shadow_Spell", "Holy_Spell", "Curse_Spell", "Healing_Spell"].some(type => cardTypes.includes(type))) { newCard.CardTypeAux.push("Spell"); }
         };
     };
     newCard.CardName = $("#text_name").val().trim();
@@ -13428,7 +13368,12 @@ function generateCardObj() {
     newCard.HealAuraCurseName2 = $("#select_dispel_target2").val();
     newCard.HealAuraCurseName3 = $("#select_dispel_target3").val();
     newCard.HealAuraCurseName4 = $("#select_dispel_target4").val();
-    newCard.HealAuraCurseSelf = $("#select_dispel_self").val();
+    newCard.HealAuraCurseSelf = $("#select_dispel_self").val() || '';
+    newCard.HealAuraCurseSelfPercent = newCard.HealAuraCurseSelf ? reductionPercent($('#amount_dispel_self_percent').val()) : 0;
+    newCard.AuraCurseReduceIncreaseDatas = statusChanges([...document.querySelectorAll('#status_changes .status-change')].map(row => ({
+        AuraCurse: row.querySelector('.status-name').value,
+        ChargesAmount: row.querySelector('.status-direction').value * Math.abs(row.querySelector('.status-amount').valueAsNumber)
+    })));
     newCard.HealCurses = parseIntNoNaN($("#heal_curses").val());
     newCard.HealEnergyBonus = $("#select_repeat").val() == "Overcharge" ? parseIntNoNaN($("#amount_healing_overcharge").val()) : 0;
     newCard.HealSelf = parseIntNoNaN($("#amount_healing_self").val());
@@ -13497,6 +13442,9 @@ function generateCardObj() {
             newCard.TargetType = "Global";
             break;
     };
+    if ((newCard.TargetType === "Global" || newCard.TargetSide === "Self") && cardObj.TargetSide === newCard.TargetSide && cardObj.TargetType === newCard.TargetType) {
+        newCard.TargetPosition = cardObj.TargetPosition || "Anywhere";
+    }
     newCard.Vanish = $("#check_vanish").is(':checked');
     newCard.GoldGainQuantity = parseIntNoNaN($("#amount_gold").val());
     newCard.ShardsGainQuantity = parseIntNoNaN($("#amount_shards").val());
@@ -13532,20 +13480,18 @@ function generateCardObj() {
     newCard.HealSpecialValue1 = $("#check_sv1_heal").is(':checked');
     newCard.HealSpecialValue2 = $("#check_sv2_heal").is(':checked');
     newCard.HealSpecialValueGlobal = $("#check_sv3_heal").is(':checked');
-    newCard.SelfHealthLossSpecialGlobal = $("#check_sv1_health_loss").is(':checked');
-    newCard.SelfHealthLossSpecialValue1 = $("#check_sv2_health_loss").is(':checked');
-    newCard.SelfHealthLossSpecialValue2 = $("#check_sv3_health_loss").is(':checked');
+    newCard.SelfHealthLossSpecialValue1 = $("#check_sv1_health_loss").is(':checked');
+    newCard.SelfHealthLossSpecialValue2 = $("#check_sv2_health_loss").is(':checked');
+    newCard.SelfHealthLossSpecialGlobal = $("#check_sv3_health_loss").is(':checked');
     newCard.DrawCardSpecialValueGlobal = $("#check_sv3_draw_card").is(':checked');
     newCard.EnergyRechargeSpecialValueGlobal = $("#check_sv3_energy_recharge").is(':checked');
-    newCard.SpecialAuraCurseName1 = $("#select_sv1_aura").val();
-    newCard.SpecialAuraCurseName2 = $("#select_sv2_aura").val();
-    newCard.SpecialAuraCurseNameGlobal = $("#select_sv3_aura").val();
-    newCard.SpecialValue1 = $("#select_sv1").val();
-    newCard.SpecialValue2 = $("#select_sv2").val();
-    newCard.SpecialValueGlobal = $("#select_sv3").val();
-    newCard.SpecialValueModifier1 = parseFloat($("#amount_sv1_modifier").val());
-    newCard.SpecialValueModifier2 = parseFloat($("#amount_sv2_modifier").val());
-    newCard.SpecialValueModifierGlobal = parseFloat($("#amount_sv3_modifier").val());
+    for (const slot of ["1", "2", "Global"]) {
+        const index = slot === "Global" ? 3 : slot;
+        newCard["SpecialAuraCurseName" + slot] = $("#select_sv" + index + "_aura").val() || "";
+        newCard["SpecialValue" + slot] = $("#select_sv" + index).val() || "None";
+        newCard["SpecialValueModifier" + slot] = parseFloatNoNaN($("#amount_sv" + index + "_modifier").val());
+    }
+    syncDamageModifiers(newCard);
     newCard.AddCard = parseIntNoNaN($("#amount_add_cards").val());
     newCard.AddCardChoose = parseIntNoNaN($("#amount_add_cards_choose").val());
     newCard.AddCardReducedCost = 0;
@@ -13634,8 +13580,6 @@ function generateCardObj() {
     newCard.CardNumber = parseIntNoNaN($("#amount_card_number").val());
     newCard.CardTypeList = []; // #TODO, but probably not
     newCard.Corrupted = $("#check_corrupted").is(':checked'); // #TODO when you do monster cards?
-    newCard.Description = "";
-    newCard.DescriptionID = ""; // #TODO: DescriptionID
     newCard.EndTurn = $("#check_end_turn").is(':checked');
     newCard.EnergyCostForShow = parseIntNoNaN($("#amount_energy_cost_for_show").val());
     newCard.EnergyReductionPermanent = parseIntNoNaN($("#amount_energy_reduction_permanent").val());
@@ -13685,8 +13629,10 @@ function generateCardObj() {
     newItem.AuraCurseGain3 = $("#select_auracursegain3").val();
     newItem.AuraCurseGainSelf1 = $("#select_auracursegainself1").val();
     newItem.AuraCurseGainSelf2 = $("#select_auracursegainself2").val();
+    newItem.AuraCurseGainSelf3 = $("#select_auracursegainself3").val();
     newItem.AuraCurseGainSelfValue1 = parseIntNoNaN($("#amount_auracursegainselfvalue1").val());
     newItem.AuraCurseGainSelfValue2 = parseIntNoNaN($("#amount_auracursegainselfvalue2").val());
+    newItem.AuraCurseGainSelfValue3 = parseIntNoNaN($("#amount_auracursegainselfvalue3").val());
     newItem.AuraCurseGainValue1 = parseIntNoNaN($("#amount_auracursegainvalue1").val());
     newItem.AuraCurseGainValue2 = parseIntNoNaN($("#amount_auracursegainvalue2").val());
     newItem.AuraCurseGainValue3 = parseIntNoNaN($("#amount_auracursegainvalue3").val());
@@ -13738,8 +13684,8 @@ function generateCardObj() {
         newItem.Permanent = true;
     } else if ($("#select_cardtogain_costreduction").val() === "FreeT") {
         newItem.CostZero = true;
-    } else if ($("#select_cardtogain_costreduction").val().slice(-1) == "T") {
-        newItem.CostReduction = parseIntNoNaN($("#select_cardtogain_costreduction").val().slice(1));
+    } else if ($("#select_cardtogain_costreduction").val()?.endsWith("T")) {
+        newItem.CostReduction = parseIntNoNaN($("#select_cardtogain_costreduction").val().slice(0, -1));
     } else {
         newItem.CostReduction = parseIntNoNaN($("#select_cardtogain_costreduction").val());
         newItem.Permanent = true;
@@ -13751,6 +13697,7 @@ function generateCardObj() {
     newItem.CostReduceReduction = parseIntNoNaN($("#amount_costreducereduction").val());
     newItem.CostReduceEnergyRequirement = parseIntNoNaN($("#amount_costreduceenergyrequirement").val());
     newItem.ReduceHighestCost = $("#check_reducehighestcost").is(':checked');
+    newItem.ReduceLowestCost = $("#check_reducelowestcost").is(':checked');
     newItem.CostReducePermanent = $("#check_costreducepermanent").is(':checked');
     
     newItem.EnergyQuantity = parseIntNoNaN($("#amount_energyquantity").val());
@@ -13762,31 +13709,17 @@ function generateCardObj() {
     newItem.EmptyHand = false;
     newItem.ExactRound = 0;
     var sActivation = $("#select_activation").val();
-    newItem.ItemTarget = $("#select_itemtarget").val();
+    newItem.ItemTarget = $("#select_itemtarget").val() || "None";
     newItem.LowerOrEqualPercentHP = parseIntNoNaN($("#amount_lowerorequalpercenthp").val());
     newItem.TimesPerCombat = parseIntNoNaN($("#amount_timespercombat").val());
     newItem.TimesPerTurn = parseIntNoNaN($("#amount_timesperturn").val());
-    newItem.DestroyEndOfTurn = false;
-    newItem.DestroyStartOfTurn = false;
-    if ($("#select_activation_destroy").val() === "end") {
-        // destroy for items only
-        newItem.DestroyAfterUse = false;
-        newItem.DestroyAfterUses = parseIntNoNaN($("#amount_destroyafteruses").val());
-        newItem.DestroyEndOfTurn = true;
-    } else if ($("#select_activation_destroy").val() === "start") {
-        // destroy for items only
-        newItem.DestroyAfterUse = false;
-        newItem.DestroyAfterUses = parseIntNoNaN($("#amount_destroyafteruses").val());
-        newItem.DestroyStartOfTurn = true;
-    } else if ($("#select_activation_destroy").val() === "afterx") {
-        // destroy for items only
-        newItem.DestroyAfterUse = newItem.IsEnchantment ? false : true;
-        newItem.DestroyAfterUses = parseIntNoNaN($("#amount_destroyafteruses").val());
-    } else {
-        newItem.DestroyAfterUse = false;
-        newItem.DestroyAfterUses = 0;
-    };
-    newItem.UseTheNextInsteadWhenYouPlay = (newItem.IsEnchantment && sActivation === "FinishCast" && newItem.DestroyAfterUses > 0);
+    const duration = $("#select_activation_destroy").val();
+    const turns = Math.max(1, parseIntNoNaN($("#amount_destroyturns").val()));
+    newItem.DestroyEndOfTurn = duration === "end" ? turns : 0;
+    newItem.DestroyStartOfTurn = duration === "start" ? turns : 0;
+    newItem.DestroyAfterUse = duration === "afterx" && !newItem.IsEnchantment;
+    newItem.DestroyAfterUses = duration === "never" ? 0 : Math.max(0, parseIntNoNaN($("#amount_destroyafteruses").val()));
+    newItem.UseTheNextInsteadWhenYouPlay = newItem.IsEnchantment && duration === "afterx" && sActivation === "FinishCast" && newItem.DestroyAfterUses > 0;
     newItem.ChanceToDispel = parseIntNoNaN($("#amount_chancetodispel").val());
     newItem.ChanceToDispelNum = parseIntNoNaN($("#amount_chancetodispelnum").val());
 
@@ -13899,12 +13832,16 @@ function generateCardObj() {
         case "AuraCurseSet":
             newItem.Activation = sActivation;
             newItem.AuraCurseNumForOneEvent = parseIntNoNaN($("#amount_auracursenumforoneevent").val());
-            newItem.AuraCurseSetted = $("#select_auracursesetted").val();
+            newItem.AuraCurseSetted = $("#select_auracursesetted").val() || "";
+            newItem.AuraCurseSetted2 = $("#select_auracursesetted2").val() || "";
+            newItem.AuraCurseSetted3 = $("#select_auracursesetted3").val() || "";
             newItem.RoundCycle = 0;
             newItem.ExactRound = 0;
             break;
         case "BeginTurn":
-            if ($("#select_carditem_cardplace").val() === "Deck") {
+            if (["BeginTurn", "BeginTurnCardsDealt", "BeginTurnAboutToDealCards"].includes(itemObj.Activation) && itemObj.CardPlace === newItem.CardPlace && itemObj.CardNum === newItem.CardNum) {
+                newItem.Activation = itemObj.Activation;
+            } else if (["RandomDeck", "TopDeck"].includes(newItem.CardPlace)) {
                 newItem.Activation = "BeginTurnAboutToDealCards";
             } else if ($("#select_carditem_cardplace").val() === "Cast") {
                 newItem.Activation = "BeginTurn";
@@ -13921,68 +13858,61 @@ function generateCardObj() {
         // if corruption card, CorruptionBeginRound
         case "EndRound":
         case "EndTurn":
-            newItem.Activation = sActivation;
+            newItem.Activation = sActivation === "BeginRound" && itemObj.Activation === "CorruptionBeginRound" ? itemObj.Activation : sActivation;
             if ($("#select_activation_roundcycle").val() === "onx") {
                 newItem.ExactRound = parseIntNoNaN($("#amount_roundcycle").val());
             } else if ($("#select_activation_roundcycle").val() === "everyx") {
                 newItem.RoundCycle = parseIntNoNaN($("#amount_roundcycle").val());
             };
             break;
-        case "CastCard":
-        case "FinishCast":
+        case "EchoSpellCastFinish":
+            newItem.Activation = sActivation;
             newItem.CastedCardType = $("#select_castedcardtype").val();
-            if (newItem.DuplicateActive) {
-                newItem.Activation = "PreFinishCast";
-            } else if (newItem.CardNum > 0) {
-                newItem.Activation = "FinishFinishCast";
-            } else {
-                newItem.Activation = "FinishCast";
-            };
+            newItem.UseTheNextInsteadWhenYouPlay = newItem.DestroyAfterUses > 0;
+            break;
+        case "PreFinishCast":
+        case "FinishFinishCast":
+        case "CastCard":
+            newItem.Activation = sActivation;
+            newItem.CastedCardType = $("#select_castedcardtype").val() || "None";
+            break;
+        case "FinishCast":
+            newItem.CastedCardType = $("#select_castedcardtype").val() || "None";
+            newItem.Activation = sActivation;
+            if (itemObj.DuplicateActive !== newItem.DuplicateActive && newItem.DuplicateActive) newItem.Activation = "PreFinishCast";
+            else if (itemObj.CardNum !== newItem.CardNum && newItem.CardNum > 0) newItem.Activation = "FinishFinishCast";
             break;
         case "medsEmptyHand":
             newItem.Activation = "FinishCast";
             newItem.EmptyHand = true;
             break;
         case "BeginCombat":
-            if ((newItem.AuraCurseGain1 !== "" && newItem.AuraCurseGainValue1 !== 0) || (newItem.AuraCurseGain2 !== "" && newItem.AuraCurseGainValue2 !== 0) || (newItem.AuraCurseGain3 !== "" && newItem.AuraCurseGainValue3 !== 0) || (newItem.AuraCurseGainSelf1 !== "" && newItem.AuraCurseGainSelfValue1 !== 0) || (newItem.AuraCurseGainSelf2 !== "" && newItem.AuraCurseGainSelfValue2 !== 0) || (newItem.CardNum > 0) || (newItem.CostReduceReduction !== 0 && newItem.CardsReduced !== 0) || (newItem.EnergyQuantity !== 0) || (newItem.DrawCards !== 0) || (newItem.ChanceToDispel > 0 && newItem.ChanceToDispelNum !== 0) || (newItem.DamageToTarget > 0 && newItem.DamageToTargetType !== "None") || (newItem.DamageToTarget2 > 0 && newItem.DamageToTargetType2 !== "None") || (newItem.DttSpecialValues1.Use && newItem.DamageToTargetType !== "None") || (newItem.DttSpecialValues2.Use && newItem.DamageToTargetType2 !== "None") || (newItem.HealQuantity !== 0) || (newItem.HealPercentQuantity !== 0)) {
+            if (["CorruptionCombatStart", "BeginCombat"].includes(itemObj.Activation)) {
+                newItem.Activation = itemObj.Activation;
+                break;
+            }
+            const hasStatus = ["AuraCurseGain", "AuraCurseGainSelf"].some(prefix => [1, 2, 3].some(slot => newItem[prefix + slot] && newItem[prefix + "Value" + slot] !== 0));
+            if (hasStatus || (newItem.CardNum > 0) || (newItem.CostReduceReduction !== 0 && newItem.CardsReduced !== 0) || (newItem.EnergyQuantity !== 0) || (newItem.DrawCards !== 0) || (newItem.ChanceToDispel > 0 && newItem.ChanceToDispelNum !== 0) || (newItem.DamageToTarget > 0 && newItem.DamageToTargetType !== "None") || (newItem.DamageToTarget2 > 0 && newItem.DamageToTargetType2 !== "None") || (newItem.DttSpecialValues1.Use && newItem.DamageToTargetType !== "None") || (newItem.DttSpecialValues2.Use && newItem.DamageToTargetType2 !== "None") || (newItem.HealQuantity !== 0) || (newItem.HealPercentQuantity !== 0)) {
                 newItem.Activation = sActivation; 
             } else {
                 newItem.Activation = "PreBeginCombat"; 
             };
             break;
-        case "Hitted":
-        case "Damaged":
-        case "Hit":
-        case "Damage":
-        case "Block":
-        case "Blocked":
-        case "Evade":
-        case "Evaded":
-        case "Heal":
-        case "Healed":
-        case "Killed":
-        case "None":
-        case "BeginCombatEnd":
-            newItem.Activation = sActivation;
-            // if corruption card, CorruptionCombatStart
-            // PreBeginCombat is used in vanilla for things that don't have an actual effect, just passive stats, but idgaf
+        default:
+            newItem.Activation = sActivation || "None";
             break;
     };
-    // The aura/curse used by an X source is the same ItemData field as the
-    // AuraCurseSet trigger, but that trigger row is hidden for Hitted/Damaged/etc.
-    // Always write it from the dedicated X row so enchantments like Electric Arrow work.
-    if (itemXNeedsAura()) {
-        var dttXAC = $("#select_dttx_auracurse").val();
-        var triggerAC = $("#select_auracursesetted").val();
-        if (dttXAC && dttXAC !== "None") {
-            newItem.AuraCurseSetted = dttXAC;
-        } else if (triggerAC && triggerAC !== "None") {
-            newItem.AuraCurseSetted = triggerAC;
-        } else {
-            newItem.AuraCurseSetted = "";
-        };
-    };
-    newItem.NotShowCharacterBonus = (newItem.AuraCurseSetted.length > 0 && newItem.AuraCurseNumForOneEvent > 0);
+    advancedEffects.save(newCard, newItem);
+    if (itemObj.Activation === newItem.Activation && itemObj.DestroyAfterUses === newItem.DestroyAfterUses) {
+        newItem.UseTheNextInsteadWhenYouPlay = itemObj.UseTheNextInsteadWhenYouPlay;
+    }
+    for (const slot of [1, 2, 3]) {
+        if (itemXNeedsAura(newItem,slot)) {
+            const suffix = slot === 1 ? "" : slot;
+            newItem["AuraCurseSetted" + suffix] = $("#select_auracursesetted" + suffix).val() || "";
+        }
+    }
+    newItem.NotShowCharacterBonus = !!newItem.AuraCurseSetted && (newItem.AuraCurseNumForOneEvent > 0 || !!itemObj.NotShowCharacterBonus);
     // NaN checks?
     Object.keys(newCard).forEach((key) => {
         // console.log("KEY :" + key + " TYPE: " + typeof newCard[key]);
@@ -13995,10 +13925,11 @@ function generateCardObj() {
     itemObj = newItem;
     newCard.Item = "";
     newCard.ItemEnchantment = "";
-    if (!discoveryEnchantment && Object.entries(newItem).sort().toString() !== Object.entries(defaultItem).sort().toString() && (newCard.CardClass == "Item" || newCard.CardType == "Enchantment" || newCard.CardTypeAux.includes("Enchantment"))) {
-        newItem.EffectCaster = $("#select_effect_caster").val();
+    const summonOnly = newItem.IsEnchantment && newCard.SummonUnit && newCard.SummonUnitNum > 0 && !cardObj.ItemEnchantment;
+    if (!discoveryEnchantment && !summonOnly && (newCard.CardClass == "Item" || newItem.IsEnchantment || hasCorruptionItem())) {
+        newItem.EffectCaster = $("#select_item_effect_caster").val();
         newItem.EffectItemOwner = $("#select_effectitemowner").val();
-        newItem.EffectTarget = $("#select_effect_target").val();
+        newItem.EffectTarget = $("#select_item_effect_target").val();
         newItem.ID = $("#text_id").val().trim();
         newItem.ItemSound = $("#select_itemsound").val();
         //console.log("DIFFERENT!!!!!");
@@ -14009,7 +13940,7 @@ function generateCardObj() {
             newCard.Playable = true; // enchantments always playable! this prevents issues w/ copying them from monster cards
             // newCard.Corrupted = false; // likewise
         } else {
-            newCard.Playable = false; // items never playable!
+            if (newCard.CardClass === "Item") newCard.Playable = false;
             newCard.Item = JSON.stringify(newItem);
         };
         
@@ -14041,7 +13972,7 @@ function isVanillaCardName(name) {
         try {
             ["No", "A", "B", "Rare"].forEach(function (t) {
                 var m = vanillaCardList[t] || {};
-                Object.keys(m).forEach(function (k) { set[String(m[k]).toLowerCase()] = 1; });
+                Object.keys(m).forEach(function (k) { set[String(m[k]).trim().toLowerCase()] = 1; });
             });
         } catch (e) { return false; }; // 原版卡表还没加载
         if (!Object.keys(set).length) return false;
@@ -14092,6 +14023,24 @@ function localizeReadonlySummary(sel) {
     }).join(uiLang === "de" ? ", " : "，");
     el.val(out).attr("data-ato-localized", out).attr("title", label + cur);
 };
+
+function syncCardTypeSummary() {
+    if (!$("#text_card_type").length) return;
+    const types = Array.isArray(cardTypes) ? cardTypes.filter(type => typeof type === "string" && type.trim()) : [];
+    const labels = types.length === 0 ? ["None"] : types.map(type => (Object.prototype.hasOwnProperty.call(Enums.CardTypeFull, type) ? Enums.CardTypeFull[type] : type));
+    if ((types.includes("Melee_Attack") || types.includes("Ranged_Attack")) && !labels.includes("Attack")) labels.push("Attack");
+    if (["Song", "Fire_Spell", "Cold_Spell", "Lightning_Spell", "Mind_Spell", "Shadow_Spell", "Holy_Spell", "Curse_Spell", "Healing_Spell"].some(type => types.includes(type)) && !labels.includes("Spell")) labels.push("Spell");
+    const rawSummary = labels.join(", ");
+    const summary = $("#text_card_type");
+    summary.removeAttr("data-ato-localized").removeAttr("title").val(rawSummary);
+    localizeReadonlySummary("#text_card_type");
+    const selectedType = $.trim($("#select_card_type option:selected").val() || "");
+    if (types.indexOf(selectedType) === -1) {
+        $("#btn_card_type_add").html(`<i class="bi bi-plus-lg"></i>`).removeClass("btn-danger").addClass("btn-success");
+    } else {
+        $("#btn_card_type_add").html(`<i class="bi bi-x-lg"></i>`).removeClass("btn-success").addClass("btn-danger");
+    };
+}
 
 function cardDisplayName(card) {
     if (!card) return "";
@@ -14514,7 +14463,7 @@ async function setupHoverCards(where, clickAction) {
                     // 这里直接填充表单、刷新预览和列表。
                     cardObj = customCards[targetID];
                     cardObject2Fields(cardObj);
-                    $("#text_json").val(JSON.stringify(cardObj, null, 4));
+                    $("#text_json").val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
                     localStorage.setItem("currentCardID", targetID);
                     localStorage.setItem("customCards", JSON.stringify(customCards));
                     generateCardSVG(cardObj).then(function (svg) {
@@ -14549,6 +14498,7 @@ async function setupHoverCards(where, clickAction) {
 };
 
 function boxfitCard(where) {
+    if (window.__atoI18N && window.__atoI18N.isEnabled()) $(where).each(function () { window.__atoI18N.apply(this); });
     $(where + " .boxfit_card_name").boxfit({ width: 570, height: 80 });
     if ($(where + " .boxfit_card_description").length > 0) {
         $(where + " .boxfit_card_description").boxfit({ width: 530, height: 290, multiline: true, maximum_font_size: 68 });
@@ -14576,13 +14526,65 @@ function boxfitCard(where) {
     };
 };
 
+function activeSpecialValue(value) {
+    if (!value || typeof value !== "object") return false;
+    return value.HasValue ?? ((value.ValueType || value.Value || "None") !== "None" || !!value.AuraCurseName || !!Number(value.Modifier));
+}
+
+function specialValueKey(effect, slot) {
+    return effect === "SelfHealthLoss" && slot === "Global" ? "SelfHealthLossSpecialGlobal" : effect + "SpecialValue" + slot;
+}
+
+function syncDamageModifiers(card) {
+    for (const slot of [1, 2]) {
+        if (card["DamageSpecialValue" + slot]) card["DamageSpecialValueModifier" + slot] = card["SpecialValueModifier" + slot];
+    }
+}
+
+function projectSpecialValues(card, effects) {
+    const assigned = new Map();
+    function bind(effect, value) {
+        if (!activeSpecialValue(value)) return;
+        const type = value.ValueType || value.Value || "None";
+        const name = String(value.AuraCurseName || "").toLowerCase();
+        const modifier = parseFloatNoNaN(value.Modifier);
+        const signature = JSON.stringify([type, name, modifier]);
+        const global = value.IsGlobal || effect === "DrawCard" || effect === "EnergyRecharge" || !effect;
+        const slots = global ? ["Global", "1", "2"] : ["1", "2"];
+        const slot = slots.find(key => assigned.get(key) === signature) || slots.find(key => !assigned.has(key));
+        if (!slot) return;
+        assigned.set(slot, signature);
+        card["SpecialValue" + slot] = type;
+        card["SpecialAuraCurseName" + slot] = name;
+        card["SpecialValueModifier" + slot] = modifier;
+        if (effect) card[specialValueKey(effect, slot)] = true;
+    }
+    bind("DrawCard", card.DrawCardSpecialValue);
+    const recharges = card.EnergyRecharges?.length ? card.EnergyRecharges : card.Energy?.EnergyRecharges;
+    if (Array.isArray(recharges)) {
+        const recharge = recharges.find(entry => activeSpecialValue(entry?.EnergyRechargeSpecialValue));
+        bind("EnergyRecharge", recharge?.EnergyRechargeSpecialValue);
+    }
+    for (const [effect, value] of effects) bind(effect, value);
+    if (!assigned.has("Global")) bind(null, card.CardSpecialValue);
+}
+
 function cardCaseClean(card) {
     // Merge onto the editor's defaultCard so every field the UI expects exists.
     // 1.7.6 exports use a different schema (Id / nested Auras, Energy, Upgrade,
     // TargetData objects / null strings); normalize both schemas into the legacy
     // flat shape this editor was built around, instead of crashing on .toLowerCase().
     var newCard = Object.assign({}, defaultCard, card || {});
+    const flat = card?.SpecialValue1 != null || card?.SpecialValue2 != null || card?.SpecialValueGlobal != null;
+    const effects = new Map();
+    for (const slot of [1, 2]) {
+        const key = "SpecialValueModifier" + slot;
+        newCard[key] = parseFloatNoNaN(card?.[key] ?? card?.["DamageSpecialValueModifier" + slot]);
+    }
     var lc = function (v) { return (typeof v === "string") ? v.toLowerCase() : ""; };
+    newCard.HealAuraCurseSelf = lc(card?.HealAuraCurseSelf ?? card?.healAuraCurseSelf);
+    newCard.HealAuraCurseSelfPercent = newCard.HealAuraCurseSelf ? reductionPercent(card?.HealAuraCurseSelfPercent ?? card?.healAuraCurseSelfPercent) : 0;
+    newCard.AuraCurseReduceIncreaseDatas = statusChanges(card?.AuraCurseReduceIncreaseDatas ?? card?.auraCurseReduceIncreaseDatas);
     function firstString() {
         for (var i = 0; i < arguments.length; i++) {
             if (typeof arguments[i] === "string" && arguments[i] !== "") return arguments[i];
@@ -14613,7 +14615,12 @@ function cardCaseClean(card) {
     // Aura/Curse（作用于目标）与 AuraSelf/CurseSelf（作用于自己）两套扁平字段，
     // 这里按 Target 分流，避免把「自身获得」渲染成「施加给目标」。
     function flatIdx(base, idx) { return base + (idx === 0 ? "" : (idx + 1)); }
-    var auras = newCard.Auras;
+    if (!flat && Array.isArray(newCard.HealAuraCurses)) {
+        newCard.HealAuraCurses.slice(0, 4).forEach((name, index) => {
+            newCard[flatIdx("HealAuraCurseName", index)] = lc(name);
+        });
+    }
+    var auras = flat ? null : newCard.Auras;
     var auraToTarget = [];
     var auraToSelf = [];
     if (auras && typeof auras === "object" && Array.isArray(auras.Auras)) {
@@ -14622,17 +14629,18 @@ function cardCaseClean(card) {
             (a.Target === "Self" ? auraToSelf : auraToTarget).push(a);
         });
     }
-    auraToTarget.slice(0, 3).forEach(function (a, ai) {
-        newCard[flatIdx("Aura", ai)] = lc(a.Aura);
-        newCard[flatIdx("AuraCharges", ai)] = Number(a.Charges) || 0;
-    });
-    auraToSelf.slice(0, 3).forEach(function (a, ai) {
-        newCard[flatIdx("AuraSelf", ai)] = lc(a.Aura);
-        if (!(Number(newCard[flatIdx("AuraCharges", ai)]) > 0)) {
-            newCard[flatIdx("AuraCharges", ai)] = Number(a.Charges) || 0;
+    function projectCharges(kind, target, self) {
+        const separate = target.length + self.length <= 3 && target.concat(self).some(entry => activeSpecialValue(entry.SpecialValue));
+        function add(entry, index, own) {
+            const charges = flatIdx(kind + "Charges", index);
+            newCard[flatIdx(own ? kind + "Self" : kind, index)] = lc(entry[kind]);
+            if (!own || !newCard[charges]) newCard[charges] = Number(entry.Charges) || 0;
+            if (activeSpecialValue(entry.SpecialValue)) effects.set(charges, entry.SpecialValue);
         }
-    });
-    var curses = newCard.Curses;
+        target.slice(0, 3).forEach((entry, index) => add(entry, index, false));
+        self.slice(0, 3).forEach((entry, index) => add(entry, separate ? index + target.length : index, true));
+    }
+    var curses = flat ? null : newCard.Curses;
     var curseToTarget = [];
     var curseToSelf = [];
     if (Array.isArray(curses)) {
@@ -14644,20 +14652,7 @@ function cardCaseClean(card) {
             (obj.Target === "Self" ? curseToSelf : curseToTarget).push(obj);
         });
     }
-    curseToTarget.slice(0, 3).forEach(function (c, ci) {
-        newCard[flatIdx("Curse", ci)] = lc(c.Curse);
-        newCard[flatIdx("CurseCharges", ci)] = Number(c.Charges) || 0;
-    });
-    curseToSelf.slice(0, 3).forEach(function (c, ci) {
-        newCard[flatIdx("CurseSelf", ci)] = lc(c.Curse);
-        if (!(Number(newCard[flatIdx("CurseCharges", ci)]) > 0)) {
-            newCard[flatIdx("CurseCharges", ci)] = Number(c.Charges) || 0;
-        }
-    });
-    // description: 1.7.6 stores a pre-rendered normalized string
-    if (typeof newCard.Description !== "string") {
-        newCard.Description = firstString(newCard.DescriptionNormalized, newCard.DescriptionId);
-    }
+    newCard.DescriptionID = firstString(card?.DescriptionID, card?.DescriptionId);
     // string fields that are null/undefined in new exports -> ""
     ["BaseCard", "UpgradedFrom", "UpgradesTo1", "UpgradesTo2", "UpgradesToRare",
      "Sprite", "AddCardId", "EffectCaster", "EffectPreAction", "EffectTarget",
@@ -14708,49 +14703,42 @@ function cardCaseClean(card) {
     });
     // ---- 嵌套结构 -> 扁平字段投影（预览/表单读的是扁平字段）----
     // 伤害：DamageOriginal（含 Split 后的每段）优先，其次 DamageMerged / PrimaryDamage
-    var rawDamage = [];
-    if (Array.isArray(newCard.DamageOriginal) && newCard.DamageOriginal.length) {
-        rawDamage = newCard.DamageOriginal;
-    } else if (Array.isArray(newCard.DamageMerged) && newCard.DamageMerged.length) {
-        rawDamage = newCard.DamageMerged;
-    } else if (newCard.PrimaryDamage && typeof newCard.PrimaryDamage === "object") {
-        rawDamage = [newCard.PrimaryDamage];
-    };
+    const rawDamage = flat ? [] : [newCard.DamageOriginal, newCard.DamageMerged].find(list => Array.isArray(list) && list.length) || [newCard.PrimaryDamage];
     var dmgToTarget = [];
     var dmgToSelf = [];
     var dmgToSides = [];
     rawDamage.forEach(function (e) {
-        if (!e || typeof e !== "object" || !(Number(e.Damage) > 0)) return;
+        if (!e || typeof e !== "object" || !(Number(e.Damage) > 0 || activeSpecialValue(e.SpecialValue))) return;
         var tgt = e.DamageTarget || "Target";
         if (tgt === "Self") dmgToSelf.push(e);
         else if (tgt === "SideLeft" || tgt === "SideRight" || tgt === "Sides") dmgToSides.push(e);
         else dmgToTarget.push(e);
     });
-    if (dmgToTarget[0]) {
-        if (!(Number(newCard.Damage) > 0)) newCard.Damage = Number(dmgToTarget[0].Damage) || 0;
-        if (!newCard.DamageType || newCard.DamageType === "None") newCard.DamageType = dmgToTarget[0].DamageType || "None";
-    };
-    if (dmgToTarget[1] && !(Number(newCard.Damage2) > 0)) {
-        newCard.Damage2 = Number(dmgToTarget[1].Damage) || 0;
-        newCard.DamageType2 = dmgToTarget[1].DamageType || "None";
-    };
-    if (dmgToSelf[0] && !(Number(newCard.DamageSelf) > 0)) {
-        newCard.DamageSelf = Number(dmgToSelf[0].Damage) || 0;
-        if (!newCard.DamageType || newCard.DamageType === "None") newCard.DamageType = dmgToSelf[0].DamageType || "None";
-    };
-    if (dmgToSides[0] && !(Number(newCard.DamageSides) > 0)) {
-        newCard.DamageSides = Number(dmgToSides[0].Damage) || 0;
-        if (!newCard.DamageType || newCard.DamageType === "None") newCard.DamageType = dmgToSides[0].DamageType || "None";
-    };
-    if (dmgToSides[1] && !(Number(newCard.DamageSides2) > 0)) {
-        newCard.DamageSides2 = Number(dmgToSides[1].Damage) || 0;
-    };
+    function addDamage(entry, index, destination) {
+        const damage = flatIdx("Damage", index);
+        newCard[flatIdx(destination, index)] = Number(entry.Damage) || 1;
+        newCard[flatIdx("DamageType", index)] = entry.DamageType || "None";
+        if (entry.IgnoreBlock) newCard[flatIdx("IgnoreBlock", index)] = true;
+        if (activeSpecialValue(entry.SpecialValue)) effects.set(damage, entry.SpecialValue);
+    }
+    dmgToTarget.slice(0, 2).forEach((entry, index) => addDamage(entry, index, "Damage"));
+    for (const [destination, entries] of [["DamageSelf", dmgToSelf], ["DamageSides", dmgToSides]]) {
+        for (const entry of entries) {
+            const matches = [0, 1].find(index => newCard[flatIdx("DamageType", index)] === entry.DamageType &&
+                effects.has(flatIdx("Damage", index)) === activeSpecialValue(entry.SpecialValue));
+            const index = matches ?? [0, 1].find(idx => !newCard[flatIdx("Damage", idx)] && !newCard[flatIdx(destination, idx)]);
+            if (index != null && !newCard[flatIdx(destination, index)]) addDamage(entry, index, destination);
+        }
+    }
+    projectCharges("Aura", auraToTarget, auraToSelf);
+    projectCharges("Curse", curseToTarget, curseToSelf);
     // 治疗：Heal.HealEffects
     var healObj = newCard.Heal;
     if (healObj && typeof healObj === "object" && Array.isArray(healObj.HealEffects)) {
         healObj.HealEffects.forEach(function (e) {
-            if (!e || typeof e !== "object" || !(Number(e.Heal) > 0)) return;
+            if (!e || typeof e !== "object" || !(Number(e.Heal) > 0 || activeSpecialValue(e.SpecialValue))) return;
             var tgt = e.HealTarget || "Target";
+            if (activeSpecialValue(e.SpecialValue)) effects.set(tgt === "Self" ? "HealSelf" : "Heal", e.SpecialValue);
             if (tgt === "Self") {
                 if (e.HealType === "PerDamageDonePercent") {
                     if (!(Number(newCard.HealSelfPerDamageDonePercent) > 0)) newCard.HealSelfPerDamageDonePercent = Number(e.Heal) || 0;
@@ -14768,13 +14756,17 @@ function cardCaseClean(card) {
     if (newCard.Heal && typeof newCard.Heal === "object") newCard.Heal = 0;
     // SelfHealthLoss / Summon 在新 schema 里是对象，与旧扁平字段同名/同义
     if (newCard.SelfHealthLoss && typeof newCard.SelfHealthLoss === "object") {
+        effects.set("SelfHealthLoss", newCard.SelfHealthLoss.SpecialValue);
         newCard.SelfHealthLoss = Number(newCard.SelfHealthLoss.SelfHealthLoss) || 0;
     };
+    if (!flat) projectSpecialValues(newCard, effects);
+    syncDamageModifiers(newCard);
     if (newCard.Summon && typeof newCard.Summon === "object") {
         var summonObj = newCard.Summon;
         if (summonObj.SummonUnit) newCard.SummonUnit = String(summonObj.SummonUnit);
         if (Number(summonObj.SummonUnitNum) > 0) newCard.SummonUnitNum = Number(summonObj.SummonUnitNum);
     };
+    if (!flat && card) advancedEffects.project(newCard, card);
     return newCard;
 };
 
@@ -14783,7 +14775,9 @@ async function addVanillaCard(cardID) {
         // download card json
         const response = await fetch('AtO_other/vanilla_cards/' + String(cardID).toLowerCase() + '.json');
         if (response.ok) {
-            vanillaCards[cardID] = cardCaseClean(await response.json());
+            const template = cardCaseClean(await response.json());
+            if (!template.Sprite && Object.hasOwn(vanillaAssets.sprites, template.ID)) template.Sprite = vanillaAssets.sprites[template.ID];
+            vanillaCards[cardID] = template;
             // console.log("VANILLACARD ADDED: " + cardID);
             // console.log(vanillaCards[cardID]);
         } else {
@@ -14892,7 +14886,8 @@ async function startUp() {
         var prefetched = spritePrefetch[a];
         if (prefetched.blob) {
             // create object URL
-            customSpriteObjURLs[prefetched.name] = URL.createObjectURL(prefetched.blob);
+            vanillaSprites[prefetched.name] = prefetched.blob;
+            if (!Object.hasOwn(customSpriteObjURLs, prefetched.name)) customSpriteObjURLs[prefetched.name] = URL.createObjectURL(prefetched.blob);
             $("#secret_sprite_container").append(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[prefetched.name] + `" custom-sprite-id="` + prefetched.name + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + prefetched.name + `.png" aria-label="` + prefetched.name + `"/></div>`);
             bootstrap.Tooltip.getOrCreateInstance('[custom-sprite-id="' + prefetched.name + '"]');
             $('[custom-sprite-id="' + prefetched.name + '"]').on('click', function () {
@@ -14953,7 +14948,7 @@ async function addCustomSprite(originalSpriteName, sprite, startup = false) {
     var spriteName = originalSpriteName.toLowerCase();
     customSprites[spriteName] = sprite;
     // revoke object URL if it already exists
-    if (customSpriteObjURLs.hasOwnProperty(spriteName)) { URL.revokeObjectURL(customSprites[spriteName]); };
+    if (customSpriteObjURLs.hasOwnProperty(spriteName)) { URL.revokeObjectURL(customSpriteObjURLs[spriteName]); };
     // create object URL
     customSpriteObjURLs[spriteName] = URL.createObjectURL(customSprites[spriteName]);
     $("#custom_sprite_container").prepend(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[spriteName] + `" custom-sprite-id="` + spriteName + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + spriteName + `.png" aria-label="` + spriteName + `"/></div>`);
@@ -14993,17 +14988,31 @@ function resizeAndBlob(data, newWidth, newHeight) {
     });
 };
 
-function getSpriteBlob(spriteName) {
-    if (uploadingSprites.hasOwnProperty(spriteName)) {
-        return uploadingSprites[spriteName];
-    } else if (customSprites.hasOwnProperty(spriteName)) {
-        return customSprites[spriteName];
-    } else if (vanillaSprites.hasOwnProperty(spriteName)) {
-        return vanillaSprites[spriteName];
-    } else {
-        return "failure";
-    };
-};
+function vanillaSpriteUrl(key) {
+    return vanillaSpriteList.includes(key) ? 'AtO_images/card/' + encodeURIComponent(key) + '.png' : '';
+}
+
+async function addSpriteToZip(zip, name) {
+    if (!name) return false;
+    const key = name.toLowerCase();
+    const source = [uploadingSprites, customSprites, vanillaSprites].find(group => Object.hasOwn(group, key));
+    let blob = source && source[key];
+    const url = vanillaSpriteUrl(key);
+    if (!blob && url) {
+        try {
+            const response = await fetch(url);
+            if (response.ok) blob = await response.blob();
+        } catch (error) {
+            console.warn('Unable to retrieve sprite', name, error);
+        }
+    }
+    if (!blob) {
+        atoExportLog.info("未找到卡图，仅导出 JSON：" + name);
+        return false;
+    }
+    zip.folder("Obeliskial_importing").folder("TESTING").folder("sprite").file(name + ".png", blob);
+    return true;
+}
 
 function resizeWindow() {
     if (localStorage.getItem("settings_side_menu_absolute") == "false") {
@@ -15017,6 +15026,6 @@ function parseIntNoNaN(incoming) {
     return isNaN(parseInt(incoming)) ? 0 : parseInt(incoming);
 };
 
-const vanillaSpriteList = ["absorption", "abstraction", "abyssalwrath", "acolytetunic", "acrobaticstrike", "adrenaline", "advancedhandbook", "adventure", "aftershock", "agateamulet", "aimedshot", "alarmbell", "albatrosspendant", "all-seeingamulet", "allin", "amberamulet", "ambidextrous", "ambush", "amethystring", "ammunitions", "amplifyingfield", "amuletofprotection", "amuletofspeed", "amuletofthorns", "anathema", "ankhoflife", "annoyingwhistle", "anthemofhope", "antimagicfield", "apocalipse", "apotheosis", "aquamarinebracelet", "arcaneconduit", "architectsring", "archmagebook", "arenachampion", "armagedon", "arsenal", "ash", "ashstormb", "ashysky", "asmody", "assassintools", "astralhowl", "astralwolfcard", "atonement", "avoidancecollar", "awfultantrum", "axesweep", "backbone", "backlash", "backstab", "badaugury", "bake", "balladofconquest", "balladofevasion", "balllighting", "ballofwool", "bandages", "bane", "banish", "baptism", "barbedwire", "barbercuts", "barkskin", "barrage", "barricade", "barrier", "bass", "basthetgrace", "bastion", "battleaxe", "battleplan", "battleshout", "beartrap", "beermug", "bell", "belphyorpipe", "benediction", "berserkerclaw", "berserkpotion", "betty", "bewilder", "bfighter", "bindingheal", "blackdeath", "blackdeck", "blackguard", "blackhole", "blackkarma", "blackpyramid", "blackpyre", "blacktalons", "bladedance", "bladeflurry", "bladestorm", "blasphemy", "blazingblow", "bleedout", "blessedsteel", "blizzard", "bloodbath", "bloodblob", "blooddrinker", "bloodfeeding", "bloodforblood", "bloodgoblet", "bloodinfection", "bloodpuddle", "bloodrage", "bloodrain", "bloodseeker", "bloodsplash", "bloodstone", "bloodycleave", "bloodyretaliation", "blossom", "blowup", "bludgeon", "blueflame", "bluff", "blur", "bmage", "bomb", "bombard", "bomblottery", "boneclaws", "bonering", "bonkhammer", "bookofnightmares", "bookofthedead", "bookworm", "bootsofswiftness", "boulderthrow", "bouncingshield", "bouncyembers", "bowling", "bpriest", "brainfreeze", "brand", "brassamulet", "brasslantern", "breastplate", "brigandarmor", "bristlefur", "broccoli", "brokenbone", "brokenitem", "bronzegear", "broodmother", "bucket", "bulkheal", "bulletshot", "bulwark", "bunny", "bunnyhopping", "burialmask", "burneditem", "burningblood", "burningcore", "burningjav", "burningorb", "burningshot", "burningweapons", "burntcarp", "burrow", "butchering", "butcherknife", "butcherstable", "bwarlock", "caltrops", "camouflage", "candy", "cannonshot", "captainhowl", "captivatingvoice", "carnage", "carp", "carrioneater", "carrot", "catapult", "catharsis", "causticbeam", "cauterize", "celestialbrillance", "celestialtoll", "celestialwrath", "chainheal", "chainlighting", "chainsaw", "chaliceofkings", "chaliceofqueens", "challengingshout", "champy", "changeweapon", "chantofaccuracy", "chantofinitiative", "chaosblob", "chaospuddle", "chaossplash", "chaoticwind", "charge", "chargebattery", "chargedclaw", "chargedtrident", "cheese", "chillinggaze", "chompy", "chumpy", "circleofhealing", "circuitoverload", "citadel", "clairvoyance", "clairvoyantscroll", "clarity", "clearinstructions", "cleave", "clergyamulet", "cloackofevasion", "cloackofspeed", "cloudsong", "club", "coatofarms", "cocoon", "coldbonegoblet", "coldbook", "coldbreath", "coldfeet", "coldfront", "coldhands", "coldlaser", "coldrune", "coldsnap", "coldspark", "coldweapons", "collectwaste", "colorfulpuddle", "colosasalblow", "combatbandages", "combustion", "commandandconquer", "concusiveshot", "condemnation", "consecration", "consume", "continuumblade", "coolingcube", "corrosivetouch", "corruptedblade", "corruptedplate", "corruptharpoons", "corruption", "counterspell", "crabbait", "crankcrossbow", "crashlightning", "crescentlight", "crescentmoon", "crimsonraiment", "crossbow", "crosshair", "crucifixion", "crusaderhelmet", "crushingdarkness", "crystalescape", "crystalitzation", "crystallball", "cuby", "cubyd", "cupofdeath", "curativetherapy", "cursedcard", "curseddagger", "cursedjewelersring", "cursemancy", "curseofagony", "curseofdecay", "curseofelements", "curseofexhaustion", "curseoffragility", "curseofmadness", "curseofshadows", "curseoftorment", "curseofvulnerability", "curseofweakness", "custodian", "dagger", "daley", "daleyb", "dampenmagic", "dampingfield", "darkblob", "darkconcoction", "darkcremation", "darkembrace", "darkflamering", "darkflash", "darkfuture", "darkgag", "darkguard", "darkhood", "darklighning", "darkmiasma", "darknessfalls", "darkone", "darkoutbreak", "darkpack", "darkpuddle", "darkrancor", "darkritual", "darkshot", "darksplash", "dartpouch", "dawnlight", "dawnpunisher", "deadlychime", "deadlystrikes", "deatha", "deathcoil", "deathdoor", "deathsembrace", "deathsgrab", "deathsreach", "deathstoll", "debilitate", "deepdarkness", "deeproots", "defectivesummon", "defend", "defensivestrategy", "defiledlegacy", "deflect", "defrost", "dejavu", "delayresponse", "demandobedience", "dementia", "demolishingblow", "demonicflame", "demonictutor", "demoralizingshout", "desecration", "desertjam", "despair", "desperateprayer", "destiny", "destroyerguantlets", "detection", "detoxify", "detoxpotion", "devastate", "diamondring", "dilute", "dinnersready", "dirtybandages", "disengage", "disintegrate", "dispelmagic", "divinationorb", "divinechime", "divinegrace", "divineguidance", "divineinsight", "divineire", "divinepower", "divinepunishment", "divineretribution", "divinestrike", "doityourself", "dolly", "doublebubble", "doublechop", "doubleshot", "doublestrike", "doubletrouble", "dracomancerstaff", "dragonbite", "dragonroar", "dragonscales", "drainlife", "dreadfulwave", "dreamcatcher", "dreamsphere", "drill", "druidicamulet", "dryadmask", "dualstrike", "dualwield", "dungtoss", "durandal", "duskpunisher", "dustdevil", "eardestroyer", "earthquake", "earthwave", "edgeoffury", "eeriering", "electricaldischarge", "electricblob", "electricitymanual", "electricpuddle", "electricsplash", "electricweapons", "electrocute", "electroshock", "elementalbolt", "elementalnova", "elementalproliferation", "elementalward", "elvencuirass", "elvenquiver", "embers", "emberstorm", "emeraldneackle", "emeraldstaff", "empower", "enchantweapons", "endlessabyss", "endlessbag", "endurepain", "energizingserenade", "energyshield", "enervate", "enlightened", "enrage", "enragedylmer", "entanglingroot", "entomb", "entrench", "envenom", "equivalentexchange", "eternalcandle", "eternallullaby", "ethereal", "etherealknives", "etherealweapons", "evanescence", "eviscerate", "eviscerateb", "evocation", "excaliburn", "expectedprophecy", "experttracker", "exploitopenings", "explosivegift", "explosiveshot", "exposearmor", "fade", "faeborgscale", "faithring", "falconshot", "familyjewels", "fanatism", "fanoficicles", "fanofknives", "fantheflames", "farshot", "faststrike", "fatedfuture", "feedtherich", "feint", "fenny", "fennyrare", "ferventring", "fieryfist", "fieryjabs", "fieryshield", "fierywand", "fieryweapons", "findweakness", "findweaknessb", "fireball", "fireblast", "firebook", "firebrand", "fireclaw", "firedancer", "fireember", "fireemberitem", "fireinthehole", "firelaser", "fireproof", "firerune", "fireslash", "firestorm", "firesword", "firstaid", "fishingnet", "fishingrod", "fishplosion", "fistofthedamned", "flail", "flamehoarding", "flamestorm", "flamestrike", "flamy", "flankingstrike", "flare", "flash", "flashfreeze", "flashheal", "flay", "flowershuriken", "flowerstream", "flute", "flyhigh", "flynest", "focusheal", "followup", "foresight", "forestallies", "forestbanner", "forestcrown", "fortunetelling", "foulremedy", "fountainpen", "fourleafclover", "freelover", "freeze", "freezingink", "freezingslash", "frenziedcarnage", "frenziedtermites", "freshmeat", "freshmeatb", "friendlytadpole", "frightened", "frostaxe", "frostbolt", "frostbreath", "frostfirering", "frostguard", "frostnova", "frostvolley", "frostweapons", "frozenarrows", "frozenaxes", "frozenbash", "frozencarp", "frozenheirloom", "frozenorb", "frozenpufferfish", "frozentear", "frozentomahawk", "fungaloutbreak", "fungusroot", "furious slash", "furiouscarp", "fusionlaser", "gardenofthorns", "garnetearrring", "gauntlets", "getout", "geyser", "gihlrunestone", "gildedplate", "givetothepoor", "glacialhammer", "gladiatorhelmet", "gloomyburst", "gloves", "glovesofagility", "gobble", "goblinamulet", "godlystrengh", "goggles", "goldcard", "goldchain", "goldenbell", "goldenchalice", "goldencloak", "goldencross", "goldenharp", "goldenlaurel", "goldescape", "goldring", "goldyshardscard1", "goldyshardscard2", "gourmetmeat", "grainmachinegun", "grandcross", "grandcrossshadow", "graspheart", "gravitywell", "greaterheal", "greaterhealth (2)", "greatermana", "grimoireofflames", "grindingwheel", "groundslam", "groundslamb", "grudge", "guard", "guardianangel", "hallucination", "hamstring", "handbook", "hardening", "hardshell", "harley", "harleyrare", "harshcauterize", "hatch", "hawkeye", "headbutt", "heal", "healingbook", "healingrain", "healingserenade", "healingtotem", "healthpotion", "heartamulet", "heartofthorns", "heatassimilation", "heatlaser", "heatshield", "heatsurge", "heattramsfer", "heatwave", "heavenlyarmaments", "heavenlyblessing", "heavenlyjustice", "heavenlyprotection", "heavybelt", "heavymetal", "heavypackage", "heavystrike", "heavyweaponry", "hellblade", "hellfire", "hellflame", "hellmark", "helmet", "helpinghand", "helpme", "herding", "heresy", "heronscourage", "hexproof", "hiddenhand", "hiddenweapon", "highchancellor", "hitandrun", "holyaegis", "holybarrage", "holyblast", "holyblob", "holybook", "holycleave", "holycrusader", "holyfire", "holygrail", "holyhammer", "holylance", "holynova", "holypuddle", "holyripple", "holyrune", "holyslash", "holysmite", "holysplash", "holystorm", "holysymbol", "honorable", "hornedhelmet", "horseshoe", "houndcard", "hourglassofdeath", "huntersmark", "huntingring", "hurryup", "hydrabite", "hydrablood", "hydraegg", "hypnoshell", "hypnotism", "hypotermia", "icebarrier", "icebreaker", "iceclaws", "icecomet", "icefall", "icelance", "iceorb", "iceprison", "iceshot", "icicle", "iciclebarrage", "icyblob", "icyblow", "icypuddle", "icyssplash", "icytornado", "icyveins", "icywand", "ignidohscore", "igniscloak", "ignite", "immolate", "impale", "impalingroot", "impstatuette", "inferno", "infestation", "infuriate", "infusecourage", "innercombustion", "innerfire", "innervate", "intercept", "intimidate", "invigoratingblow", "invisibility", "ironclad", "ironfortress", "ironkanabo", "ironwand", "itchyburn", "ivorytower", "jadeescape", "jadering", "jaw", "jewelersring", "jinglebell", "justicarring", "killerinstinc", "kindle", "kingscrown", "kitehield", "knightspride", "lapisnecklace", "largepouchofweapons", "largeshield", "lastguardian", "lastrequiem", "lastreward", "laststand", "lavablob", "lavabomb", "lavaburst", "lavacrystal", "lavaeruption", "lavaorb", "lavapotion", "lavapuddle", "lavasplash", "lavaspray", "layofpaws", "leafclaw", "leapslam", "leatherarmor", "leatherboots", "leathergloves", "lethalshot", "lethargy", "letthefeastbegin", "liante", "librarian", "lichstouch", "lifebloom", "lifeessence", "lifetap", "lightbringer", "lightfeet", "lightningbook", "lightningbreath", "lightningrod", "lightningrune", "lightningspear", "livingflame", "livingforest", "lockpicks", "lonelyblob", "longbow", "lostmail", "loveenhancer", "lowselfsteem", "luckypaw", "luminousbarrier", "luminousbeam", "lunaring", "madnessring", "magicdevour", "magicmushroom", "magictome", "magmaprison", "magmasurge", "magusstaff", "maim", "malediction", "maliciouseye", "managem", "manaloop", "manapotion", "manashield", "manasurge", "maneuver", "marktheprey", "massdispel", "masshisteria", "massinvisibility", "matriarchclaw", "meat", "meatbag", "meatfeast", "meditate", "megaphone", "melancholy", "melodicrhythm", "meltedplating", "meltingflame", "mentalshake", "mentalshell", "merchantbadge", "merciful", "merciless", "mesmericmirage", "metalblob", "metalpuddle", "metalsplash", "meteor shower", "meteorite", "minbook", "mindblast", "mindbolt", "mindtrick", "mindtwist", "mindvisions", "minotaurhorn", "mirrorimages", "mirrorofkalandra", "misery", "missilebarrage", "mixedsalad", "mnemrunestone", "molebuster", "moonbeam", "mooncatalyst", "moonfire", "moonguard", "morningstar", "mortalstrike", "mountainking", "mozzy", "multishot", "musicsheet", "mysticalice", "mysticstaff", "naturescall", "necromancerrobe", "necronomicon", "necropotence", "necroticburst", "nephridiumacid", "netherblade", "neurotoxin", "neverendingstory", "neverfrost", "nightmare", "nightterror", "nightveil", "ninjascroll", "nobleshield", "noxiouseruption", "noxiousinjection", "noxiousparasites", "nullifier", "numbingstrike", "obfuscate", "obscurebarrier", "obsianvil", "obsiboots", "obsidiandagger", "obsidiantower", "obsiring", "obsirod", "oculy", "odeofwar", "omenofperil", "omnipotenceb", "omniscience", "onslaught", "onyxamulet", "opalring", "openwound", "oppresionholy", "oppresionshadow", "orbofstorms", "orby", "overbearingroar", "overgrowth", "overheat", "overpower", "owlblessing", "owlscreech", "pacifism", "painsuppression", "paladingauntlets", "panacea", "pandemonium", "pandorasbox", "panicscream", "paralizingvenom", "parasite", "parry", "pebblethrow", "penance", "penitencering", "perfectparry", "perniciousclaw", "pestilence", "phantomechoes", "phoenix", "piercinghowl", "piercingstrikefire", "piercingstrikeshadow", "piercingstrikesholy", "piggybank", "pillage", "piousring", "placeholder", "plaguerat", "plagueshot", "platemail", "platinumring", "plumbing", "pointblankblast", "pointyhat", "poisoncatalyst", "poisondart", "poisoneddagger", "poisoneddaggers", "poisonfields", "poisonflask", "poisonousassault", "poisonousbite", "poisonousbreath", "poisonousshot", "poisonsplash", "poisonsplashitem", "poisonspray", "pommel", "pouchofweapons", "pound", "powercoil", "powerglove", "praisethesun", "prayerofhealing", "prayerofprotection", "precisestrike", "predator", "premiummeat", "prescription", "primalnecklace", "prismaticfield", "profane", "proficient", "prophetstaff", "protect", "protectfromevil", "provoke", "provokeb", "psychichscream", "pufferfish", "pulsingheal", "pulsingvitality", "pulverize", "pummel", "punch", "puncture", "purgethewicked", "purgingflame", "purgingray", "purgingwind", "purrification", "pushforward", "putrefaction", "pyroblast", "pyromancerrobe", "quickshot", "quill", "rabid", "rabidbite", "radiance", "radiantassault", "radiantburst", "raiderslicer", "rain", "raincoat", "rainofarrows", "rainofthorns", "rampage", "rangerarmor", "rapidfire", "rapidmultiplication", "rapture", "ravenstaff", "rayoffrost", "rayofhope", "razor", "reactivelaser", "reassemble", "recklesscharge", "recurringnightmare", "redcape", "redemption", "redsteelcloack", "redstorm", "reforgedcore", "reinforcedarmor", "reinforcedsteel", "rejuvenationpotion", "rend", "renew", "repairarmor", "repetitiontraining", "replenishment", "reprisal", "resurrection", "retaliator", "revealingflask", "revealingstrike", "revenge", "reverberantverse", "ricochet", "ringoffire", "ringofhope", "ringofprotection", "ringsofpower", "riposte", "rob", "rosegarden", "roundshield", "royalcoin", "royalram", "rubyamulet", "rubycuirass", "ruinbolt", "ruminant", "runicdice", "rupture", "rustyarmor", "sacredaxe", "sacredblow", "sacredbolt", "sacredceremony", "sacredground", "sacredguard", "sacredlightning", "sacredrancor", "sacredshot", "sacredtablet", "sad", "safeguard", "samuraiarmor", "sanctification", "sanctuary", "sandstorm", "sandtornado", "sapphireamulet", "sapphirering", "sarcasticsonnet", "sausage", "sausagefactory", "savantrobe", "saveitforlater", "sawblade", "sawtoothknife", "scarabshield", "scattershot", "scavenge", "scholarrobe", "scorchingflame", "scorchingray", "scourgeescape", "scrollofresurection", "scrollofspeed", "scrolloidefense", "scrollointellect", "scry", "scryerstaff", "searingdagger", "searingnova", "searingtouch", "seashellamulet", "seashellring", "secondwind", "sentryalarm", "serenityring", "serratedweapons", "settarget", "setup", "setupb", "severartery", "severeburn", "shacklesofwar", "shadowawakening", "shadowbarrage", "shadowbinding", "shadowbolt", "shadowbook", "shadowcleave", "shadowcloack", "shadowimbuement", "shadowlance", "shadowmend", "shadownova", "shadoworb", "shadowrune", "shadowslash", "shadowstep", "shakeitoff", "shamanism", "shardscard", "sharingiscaring", "sharpeningknife", "sharpenup", "sharpscimitar", "sharpy", "shateringfists", "shatter", "shear", "shieldbash", "shieldbreaker", "shieldcharge", "shieldjammer", "shieldofthorns", "shieldofwarding", "shieldslam", "shieldsmelter", "shieldthrow", "shieldwall", "shieldwallb", "shiftingscroll", "shiningforce", "shiv", "shocknova", "shortsword", "shoulderplate", "shrapnelshot", "sicklestrike", "siegebreaker", "silentbacklash", "silverchalice", "silverring", "simplehat", "singingsword", "siphonlife", "skewering", "skillful", "skullring", "skullsplitter", "slice", "sliceandice", "slimy", "slingshot", "slippers", "smallpouchofweapons", "smellblood", "smokebomb", "snatchingclaw", "sneakpeek", "sneakystrike", "snipershot", "snowfall", "soap", "solarflare", "solring", "songofcelerity", "songofquickness", "soulharvest", "soullanterrn", "sparkoflife", "spectralmissiles", "spectralscales", "spellecho", "spiderqueeneye", "spikedball", "spikedbracers", "spikedshield", "spikedshoulderpads", "spoiledmeat", "spreadcorruption", "sprint", "sprout", "spyglass", "squall", "squidtoken", "stainlesscuirass", "stalking", "stampede", "standardbearer", "starfall", "staringcontest", "starrynight", "staticcharge", "statustransfer", "steadfastboots", "steadfastshield", "steamroller", "steelfishingarod", "steelforge", "steelskin", "stimulantpills", "stimulatingsting", "stingerlaucnher", "stockade", "stomp", "stoneamulet", "stonefist", "stonemaul", "stoneskin", "stonewall", "storm", "stormcallerfeather", "stormfury", "stormjavelin", "stormtiara", "stormtrident", "stormward", "stormy", "strawhat", "stressfulfumes", "strongmojo", "stungrenade", "submerge", "subterfuge", "subzero", "success", "sugarrush", "summonimp", "sunbeam", "sunderarmor", "superconductor", "suppressionhelmet", "surprisebox", "surprisegiftbox", "sweepingstrikes", "sweetmelody", "swing", "tabularasa", "tacticalnuke", "tacticalthinking", "taintedfishingrod", "takecover", "takingaim", "tantrum", "tantrumitem", "targetshooting", "tattereddoll", "tediouspoem", "tempest", "templeamulet", "temporalchains", "terrorize", "terrorizinghowl", "teslacoil", "tesseract", "thechosenone", "thedefiler", "theencyclopedia", "thehunt", "thejuggernaut", "theone", "thepolluter", "theporcupine", "thermalamulet", "thermalring", "thewall", "thorimsrod", "thorneater", "thornproliferation", "thornyring", "thousandneedles", "threaten", "throwbolas", "throwspear", "thrustwhorty", "thunderclap", "thunderstorm", "tikimask", "titanfall", "titangauntlets", "tomahawk", "tomato", "tombstonepet", "tomeofintellect", "topazring", "torch", "torching", "tormentofthorns", "totaleclipse", "touristmap", "toxicblob", "toxicpuddle", "toxicrain", "toxicretaliation", "toxicsplash", "toxicstrike", "trace", "tradingicons_56", "tranquility", "transcendence", "transcribe", "transfusion", "transmision", "treat", "trebuchet", "trick", "trickortreat", "trickortreat2", "tuneup", "turban", "tuskbarrage", "tuskcharge", "twilightslauger", "twilightswamp", "twinblades", "twinscrolls", "typhoon", "tyrantnecklace", "ultraregeneration", "undeathichor", "undyingwill", "unforgivingnature", "ungodlystrengh", "unholyhammer", "unholysmite", "unholysotrm", "unleashed", "unstablepower", "unthrustwhorty", "unwaveringfaith", "uproot", "upwind", "uselessletter", "vaccine", "valiantdefender", "vampirictouch", "vampirictutor", "vampirism", "vanish", "vengance", "venomamulet", "venomfang", "venomflask", "veteranarmor", "vexingcrescendo", "viciousbite", "vigilance", "vigorous", "vigorousfury", "vilegas", "vilegash", "vilelance", "vilering", "violentburst", "viperring", "viperstrike", "virulentreaction", "virulentring", "viscousshield", "visionring", "vitalitydrain", "vitalize", "vitalizingserenade", "vodoodoll", "voidcrush", "voidmemory", "volatilecore", "volcanicaxe", "volley", "warbanner", "wardrum", "warhammer", "warpaint", "warriorcode", "waterblob", "watering", "waterjet", "waterpuddle", "watersplash", "waterspray", "watervase", "weakeningaze", "weaponcache", "web", "webweaver", "wellfed", "whack", "whirlwind", "whisperinglies", "whiteflame", "whoolyhat", "wickedcraftsman", "wildcharge", "wildhunt", "wildroar", "windsofamnesia", "wingedwand", "winteriscoming", "winterorb", "wintersnighttale", "wither", "wolfguard", "wolfskincloack", "wolfslayer", "wolfycard", "wolfyrarecard", "wollyshell", "woodencrosier", "worldinflames", "wreckingball", "xulrunestone", "yangritual", "yggdrasilroot", "yinritual", "yinyangbadge", "yinyangbolt", "ylmerbranch", "yoggercleaver", "yoggersteal", "zap"];
+const vanillaSpriteList = ["3ghost", "absorption", "abstraction", "abyssal dive", "abyssalwrath", "accelerate", "acolytetunic", "acrobaticstrike", "active cleansing", "adrenaline", "adultspider", "advancedhandbook", "adventure", "aegis", "aftershock", "agateamulet", "aggravate", "aimedshot", "alarmbell", "albatrosspendant", "alchemypot", "all-seeingamulet", "allin", "amberamulet", "ambidextrous", "ambush", "amethystring", "ammunitions", "amplify", "amplifyingfield", "amuletofprotection", "amuletofspeed", "amuletofthorns", "anathema", "ancestor_s feather", "ancestral aegis", "ancestral prayer", "ancestral-comfort", "ancient pact", "ancient_shell", "anemic chill", "ankhoflife", "annihilation", "annoyingwhistle", "anoint", "anthemofhope", "antimagicfield", "antiscorbutic", "apex-tooth", "apocalipse", "apotheosis", "aquamarinebracelet", "arbiter of parity", "arcane drain", "arcane reflux", "arcaneconduit", "architectsring", "archmagebook", "arctic blast", "arctic winds", "ardilla", "arenachampion", "armagedon", "arsenal", "ash", "ashen madness", "ashenhide guard", "ashes to embers", "ashstormb", "ashy", "ashysky", "asmody", "assassintools", "astral mend", "astralblessing", "astralhowl", "astralwolfcard", "atonement", "attack cards", "avoidancecollar", "awfultantrum", "axesweep", "baby lion", "baby panda", "backbone", "backlash", "backstab", "badaugury", "badkid", "bake", "balladofconquest", "balladofevasion", "ballista", "balllighting", "ballofwool", "bamboo grove anklets", "bandages", "bane", "banish", "baptism", "barbed feathers", "barbedwire", "barbel of the deep frost", "barbercuts", "barkskin", "barnaby_s charm", "barrage", "barricade", "barrier", "bass", "basthetgrace", "bastion", "bastion flow", "bat bite", "bat blight", "bat burn", "battle hymn", "battle hymn mst", "battleaxe", "battleplan", "battleshout", "bear fortitude", "beartrap", "beast tamer", "beermug", "bell", "belphyorpipe", "belphyorspeed", "benediction", "berserkerclaw", "berserkpotion", "betty", "bettysheep", "bewilder", "bfighter", "bindingheal", "bird", "bird corrupted", "bird-dive", "bite", "blackdeath", "blackdeck", "blackguard", "blackhole", "blackkarma", "blackpyramid", "blackpyre", "blacksea", "blacktalons", "bladedance", "bladeflurry", "bladestorm", "blasphemy", "blast", "blazing command", "blazing shriek", "blazingblow", "bleeding edge", "bleeding-blight", "bleedout", "blessed", "blessednight", "blessedsteel", "blink reprisal", "blinky", "blizzard", "blob_blood", "blob_chaos", "blob_dark", "blob_electric", "blob_holy", "blob_ice", "blob_lava", "blob_metal", "blob_toxic", "blob_water", "blockofregret", "blood alchemy", "blood amulet", "blood feast", "blood tornado", "blood-bargain", "bloodbath", "bloodblob", "blooddrinker", "bloodfeeding", "bloodforblood", "bloodgoblet", "bloodguardian", "bloodinfection", "bloodletter's fang", "bloodlust unleashed", "bloodpuddle", "bloodrage", "bloodrain", "bloodseeker", "bloodsplash", "bloodstone", "bloodthirsty", "bloodycleave", "bloodyfeather", "bloodyfeatherboss", "bloodyretaliation", "blossom", "blossom-charm", "blowgun", "blowup", "bludgeon", "blueflame", "blueprints", "bluff", "blunderbuss", "blur", "bmage", "boar", "boar corrupted", "boar-charge", "bogstrider boots", "bolt", "bomb", "bombard", "bomblottery", "bone rattle totem", "bone war drum", "bone-staff", "boneclaws", "bonemage", "bonepriest", "bonering", "bonewarlock", "bonkhammer", "bookofnightmares", "bookofthedead", "bookworm", "bootsofswiftness", "bossnucleoportraitpequeño", "boulderthrow", "bouncingshield", "bouncyembers", "boundless hoard", "bounty marked", "bow", "bowling", "bpriest", "brainfreeze", "brand", "brass knuckles", "brassamulet", "brasslantern", "breastplate", "brigandarmor", "bristlefur", "broccoli", "brokenbone", "brokenitem", "bronzegear", "broodmother", "broody moody", "bucket", "bulkheal", "bulletshot", "bulwark", "bunny", "bunnyhopping", "burialmask", "burneditem", "burning artifact", "burningblood", "burningcore", "burningjav", "burningorb", "burningshot", "burningweapons", "burntcarp", "burrow", "butchering", "butcherknife", "butcherstable", "bwarlock", "call her bluff", "call of the wild", "calldrone", "callmechanic", "caltrops", "camouflage", "candy", "cannonshot", "capeofsanity", "captainhowl", "captainpet", "captainspresence", "captainspresenceblack", "captainspresencered", "captainspresencewhite", "captivatingvoice", "carnage", "carp", "carrioneater", "carrot", "castorharponeropet", "castormagopet", "castorwarriorpet", "cataclysm", "catapult", "catharsis", "cauldron", "causticbeam", "cauterize", "celestial claws", "celestialbrillance", "celestialtoll", "celestialwrath", "chain-bolt", "chainheal", "chainlighting", "chainsaw", "chaliceofkings", "chaliceofqueens", "challengingshout", "champion's belt", "champy", "changeweapon", "chant of renewal", "chantofaccuracy", "chantofinitiative", "chaos", "chaosblob", "chaospuddle", "chaossplash", "chaoticspear", "chaoticwind", "charge", "chargebattery", "charged elixir", "chargedclaw", "chargedlunge", "chargedtrident", "charm attack", "charmed", "cheese", "chemical x", "cherry-blossom-storm", "chieftainspeed", "chilling chord", "chillinggaze", "chomp chomp", "chompy", "christmastree", "chrysalis", "chumpy", "circleofhealing", "circuitoverload", "citadel", "clairvoyance", "clairvoyantscroll", "clarifying gaze", "clarity", "cleansing_prayer", "clearinstructions", "cleave", "clergyamulet", "cloackofevasion", "cloackofspeed", "cloak of feathers", "closing argument", "cloudpeak incense", "cloudsong", "club", "coatofarms", "cocoon", "coldbonegoblet", "coldbook", "coldbreath", "coldfeet", "coldfront", "coldhands", "coldlaser", "coldrune", "coldsnap", "coldspark", "coldweapons", "collectwaste", "colorfulpuddle", "colosasalblow", "combatbandages", "combust", "combustion", "commandandconquer", "communal force", "compass", "compassion", "compromise", "concusiveshot", "condemnation", "conductor_s command", "conejopet", "consecration", "consume", "continuumblade", "conviction", "coolingcube", "coordinating bite", "cornstorm burst", "corrosivetouch", "corrupted baby lion", "corrupted baby panda", "corrupted benediction", "corrupted blinky", "corrupted filchy", "corrupted fox", "corrupted incense", "corrupted maw", "corrupted wishy", "corruptedblade", "corruptedplate", "corruptharpoons", "corrupting parasite", "corruption", "corsairhat", "count's amulet", "count_s cloak", "counterspell", "court gavel", "crabbait", "cracked wind chime", "crackling call", "crane and bear sash", "crane lightness", "crankcrossbow", "crashlightning", "crescendo", "crescentlight", "crescentmoon", "crimsonraiment", "cross cut", "crossbow", "crosshair", "croupier_s signet", "crucifixion", "crusaderhelmet", "crushing bite", "crushing downbeat", "crushingdarkness", "crystalescape", "crystalitzation", "crystallball", "cubedark", "cubelight", "cuby", "cubyd", "cupcake", "cupofdeath", "curativetherapy", "curse catalyst", "curse of blood", "cursedcard", "curseddagger", "cursedjewelersring", "cursedlick", "cursedmirror", "cursemancy", "curseofagony", "curseofdecay", "curseofelements", "curseofexhaustion", "curseoffragility", "curseofmadness", "curseofshadows", "curseoftorment", "curseofvulnerability", "curseofweakness", "custodian", "dagger", "daley", "daleyb", "dampenmagic", "dampingfield", "dangerous leap", "dark torture", "dark wisdom", "dark-succor", "dark_tide", "darkblob", "darkconcoction", "darkcremation", "darkembrace", "darkflamering", "darkflash", "darkfuture", "darkgag", "darkguard", "darkhood", "darklighning", "darkmiasma", "darknessfalls", "darkone", "darkoutbreak", "darkpack", "darkpuddle", "darkrancor", "darkritual", "darkshot", "darkspike", "darksplash", "dartpouch", "dash", "dawnlight", "dawnpunisher", "deadlychime", "deadlystrikes", "death's cause", "deatha", "deathcoil", "deathdoor", "deathduel", "deathsembrace", "deathsgrab", "deathsreach", "deathstoll", "debilitate", "debt collector", "deepcut", "deepdarkness", "deeproots", "defectivesummon", "defenceresonance", "defend", "defense-cards", "defensive aura", "defensivestrategy", "defiledlegacy", "defilement", "deflect", "deformed item", "defrost", "dejavu", "delayresponse", "delirium", "demanding caution", "demandobedience", "dementia", "demolishingblow", "demonicflame", "demonictutor", "demoralizingshout", "denied stamp", "desecration", "desertjam", "despair", "desperateprayer", "dessert", "destiny", "destroyerguantlets", "detection", "deterrentshot", "detoxify", "detoxpotion", "devastate", "diamondring", "dilute", "dimensionalcleave", "dimensionalcrystal", "dimensionalshift", "dinnersready", "dirtybandages", "disable", "discordant wail", "disengage", "disintegrate", "dispelmagic", "disruptiveray", "divinationorb", "divine execution", "divine purge", "divinechime", "divinegrace", "divineguidance", "divineinsight", "divineire", "divinepower", "divinepunishment", "divineretribution", "divinestrike", "divinghelmet", "doityourself", "dolly", "doublebubble", "doublechop", "doubleshot", "doublestrike", "doubletrouble", "dracomancerstaff", "draconic-embrace", "dragon1", "dragon2", "dragon3", "dragonbite", "dragonbossportraitpequeño", "dragonfreezerportraitpequeño", "dragongeneralportraitpequeño", "dragonroar", "dragonscales", "drain", "drainingdespair", "drainlife", "dreadfulwave", "dream claw", "dream prison", "dream-tuskbarrage", "dreambite", "dreamcatcher", "dreamcocoon", "dreamcut", "dreamharmony", "dreamsphere", "driadbspeed", "drill", "drinkup", "driving tempo", "druidicamulet", "drumskin buckler", "dryada", "dryadb", "dryadmask", "dualstrike", "dualwield", "ducttape", "dungtoss", "durandal", "duskforged armor", "duskfur mantle", "duskpunisher", "dustboots", "dustdevil", "dustdevil-ring", "dwarvenhelmet", "dynamite", "ear shredder", "eardestroyer", "earthquake", "earthwave", "echoadaptation", "echoedguard", "echoedhunt", "echoednightmare", "echoes of madness", "echoesofpower", "echoing tantrum", "echolocation", "echoofyou", "eclipse", "eclipse ritual", "eclipsing wings", "edgeoffury", "eeriering", "egg_pet", "eggshell", "eldrich discharge", "eldritchcloak", "eldritchrestart", "eldritchring", "eldritchsword", "eldritchwand", "electricaldischarge", "electricblob", "electricitymanual", "electricnova", "electricpuddle", "electricsplash", "electricweapons", "electrocute", "electroshock", "elemental-fury", "elementalbolt", "elementalnova", "elementalproliferation", "elementalward", "elvencuirass", "elvenquiver", "ember spray", "embers", "emberstorm", "emeraldneackle", "emeraldstaff", "empower", "empty hand wraps", "enchantweapons", "endlessabyss", "endlessbag", "endurepain", "energizingserenade", "energyshield", "enervate", "enervating pulse", "enhancement injection", "enlightened", "enrage", "enragedylmer", "ensnaring-bloom", "entanglingroot", "entomb", "entranced", "entrench", "envenom", "equivalentexchange", "erekhalspeed", "erratic gash", "essencedrain", "eternal vigor", "eternalcandle", "eternallullaby", "ethereal", "ethereal cloak", "etherealknives", "etherealweapons", "evanescence", "evaporate", "eviscerate", "eviscerateb", "evocation", "excaliburn", "exoticspices", "expectedprophecy", "experimentation", "experttracker", "exploitopenings", "explosivegift", "explosiveshot", "exposearmor", "exsanguinate", "extragunpowder", "fade", "faeborgscale", "faithring", "falconshot", "falling petal blade", "familyjewels", "fanatism", "fanoficicles", "fanofknives", "fantheflames", "farshot", "fastandfurious", "faststrike", "fatedfuture", "featherearring", "feathered bastion", "featheredarmor", "feedtherich", "feint", "fenec_a", "fenec_c", "fenny", "fennyrare", "feral instinct", "feral lunge", "feral suppression", "feral-ripping", "ferventring", "fiend", "fieryfist", "fieryjabs", "fieryshield", "fierywand", "fieryweapons", "filchy", "final appraisal", "final sentence", "findweakness", "findweaknessb", "finewine", "fireball", "fireblast", "firebook", "firebrand", "fireclaw", "firedancer", "fireember", "fireemberitem", "fireinthehole", "firelaser", "fireproof", "firerune", "fireslash", "firestorm", "firesword", "fireweaver’s chant", "firstaid", "fishbone", "fishbonesoup", "fishcage", "fishingnet", "fishingrod", "fishplosion", "fistofthedamned", "flail", "flame relic", "flame wave", "flamehoarding", "flamestorm", "flamestrike", "flamy", "flankingstrike", "flare", "flash", "flash freeze", "flashfreeze", "flashheal", "flay", "flicker strike", "floaty", "floatyrare", "flowershuriken", "flowerstream", "flurry", "flute", "flyhigh", "flynest", "focus fire", "focusheal", "fog of forfeiture", "followup", "forbidden feast", "foresight", "forestallies", "forestbanner", "forestbossspeed", "forestcrown", "fork", "fortify", "fortunetelling", "foulremedy", "fountainpen", "fourleafclover", "fox", "fractal gaze", "fraying sanity", "freelover", "freeze", "freezingink", "freezingslash", "frenziedcarnage", "frenziedtermites", "freshmeat", "freshmeatb", "friendlytadpole", "frightened", "frightening roar", "frontline ascension", "frost discharge", "frostaxe", "frostbite arrow", "frostbolt", "frostbreath", "frostburned souls", "frostfirering", "frostguard", "frostnova", "frostvolley", "frostweapons", "frozenarrows", "frozenaxes", "frozenbash", "frozencarp", "frozenheirloom", "frozenorb", "frozenpufferfish", "frozentear", "frozentomahawk", "fungaloutbreak", "fungusroot", "furious screech", "furious slash", "furiouscarp", "fusionlaser", "future", "gambit", "gardenofthorns", "garnetearrring", "gatlinggun", "gauntlets", "genie_s brass lamp", "getout", "geyser", "ghostcaptain", "gihlrunestone", "gilded wishplate", "gildedplate", "givetothepoor", "glacial-spike", "glacialhammer", "gladiatorhelmet", "gloomyburst", "gloves", "glovesofagility", "gobble", "goblinamulet", "godlystrengh", "goggles", "goldcard", "goldchain", "goldenbell", "goldenchalice", "goldencloak", "goldencross", "goldenharp", "goldenlaurel", "goldescape", "goldring", "goldyshardscard1", "goldyshardscard2", "goodkid", "gourmetmeat", "grainmachinegun", "grandcross", "grandcrossshadow", "graspheart", "gravitywell", "greaterheal", "greaterhealth (2)", "greatermana", "grimoireofflames", "grinchsteal", "grindingwheel", "groovy", "groundslam", "groundslamb", "grudge", "guard", "guardian's tusk", "guardian_s ritual bell", "guardianangel", "guardian’s shield", "gunshot", "halfmanportrait", "hallucinate", "hallucination", "hamstring", "handbook", "harbinger of death", "hardening", "hardshell", "harley", "harleyrare", "harshcauterize", "hatch", "haunt", "haunting curse", "hawkeye", "headbutt", "heal", "healing potion", "healing tonic", "healing_flask", "healingbook", "healingrain", "healingserenade", "healingtotem", "healthpotion", "heartamulet", "heartbreaker", "heartofthorns", "heat retention", "heatassimilation", "heatlaser", "heatshield", "heatsurge", "heattramsfer", "heatwave", "heavenlyarmaments", "heavenlyblessing", "heavenlyjustice", "heavenlyprotection", "heavy slam", "heavybelt", "heavymetal", "heavypackage", "heavystrike", "heavyweaponry", "held in contempt", "hellblade", "hellfire", "hellflame", "hellmark", "helmet", "helpinghand", "helpme", "hemocraft renewal", "herding", "heresy", "heronscourage", "hexproof", "hexstorm", "hiddenhand", "hiddenweapon", "highchancellor", "hit", "hitandrun", "holy touch", "holy_hatchery", "holyaegis", "holybarrage", "holyblast", "holyblob", "holybook", "holycleave", "holycrusader", "holyfire", "holygrail", "holyhammer", "holylance", "holynova", "holypuddle", "holyripple", "holyrune", "holyslash", "holysmite", "holysplash", "holystorm", "holysymbol", "holywater", "honed instinct", "honorable", "hornedhelmet", "horseshoe", "hot-headed", "houndcard", "houndtrack blade", "hourglassofdeath", "house rules", "hunter_s charm", "hunter_s focus", "hunter_s whip", "huntersmark", "hunter’s command", "hunting glint", "huntingring", "hurryup", "hush purse", "hydrabite", "hydrablood", "hydraegg", "hydrahealerspeed", "hyena fang", "hypnoshell", "hypnotism", "hypotermia", "ice palace", "icebarrier", "icebreaker", "iceclaws", "icecomet", "icefall", "icelance", "iceorb", "iceprison", "iceshot", "icicle", "iciclebarrage", "icy totem", "icyblob", "icyblow", "icypuddle", "icyssplash", "icytornado", "icyveins", "icywand", "ignidohscore", "ignidospeed", "igniscloak", "ignite", "ignite the grass", "imbued shield", "immolate", "immunity spell", "impale", "impalingroot", "impfire", "impstatuette", "indictment", "inevitable doom", "inferno", "inferno-burst", "infestation", "infuriate", "infusecourage", "infused gem", "inkrain", "inkshot", "inky", "inkypro", "innercombustion", "innerfire", "innervate", "insanityresonance", "instability", "insulate armor", "insulating ward", "intercept", "interdimensional snare", "intimidate", "intothevoid", "invigoratingblow", "invisibility", "iron-stance", "ironclad", "ironfortress", "ironkanabo", "ironwand", "itchyburn", "ivorytower", "jade cliffbreaker", "jadeescape", "jadering", "jagged skin", "jaw", "jelly", "jellyfishnormal", "jellyfishsigrun_pet", "jellymorph", "jellypro", "jewelersring", "jinglebell", "jollyroger", "judge_s wig", "judgement bolt", "judication", "justfire gem", "justicarring", "justifire", "keen eye", "kick dust", "killerinstinc", "kindle", "king_s-challenge", "king_s-crown", "kingscrown", "kingspresencered", "kitehield", "knightspride", "krakensushi", "lapisnecklace", "largepouchofweapons", "largeshield", "lash", "last straw", "lastguardian", "lastrequiem", "lastreward", "laststand", "latch on", "lavablob", "lavabomb", "lavaburst", "lavacrystal", "lavaeruption", "lavaorb", "lavapotion", "lavapuddle", "lavasplash", "lavaspray", "layofpaws", "lead the charge", "leafclaw", "leaping-strike-", "leapslam", "leatherarmor", "leatherboots", "leathergloves", "leech", "leech-v2", "lesser wish", "lethalshot", "lethargy", "letthefeastbegin", "liante", "librarian", "lichstouch", "life drain", "life surge", "lifebinder_s ashes", "lifebloom", "lifeessence", "lifetap", "lightbringer", "lightfeet", "lightningbook", "lightningbreath", "lightningrod", "lightningrune", "lightningspear", "lightspider_pet", "lightspider_pet_pro", "livingflame", "livingforest", "loaded deck", "lobotomy", "lockpicks", "lonelyblob", "longbow", "longevitypotion", "lose a tooth", "lostmail", "loveenhancer", "lowselfsteem", "lucid outburst", "lucid shear", "luckypaw", "lullaby bell", "luminescence", "luminousbarrier", "luminousbeam", "lunaring", "lunge", "luring ritual", "machineoil", "madnessring", "magic lily", "magic_rune", "magicdevour", "magicmushroom", "magictome", "magmaprison", "magmasurge", "magusstaff", "maim", "malediction", "maliciouseye", "managem", "manaloop", "manapotion", "manashield", "manasurge", "maneuver", "manipulate", "marble cuirass", "marked shot", "marktheprey", "mask-of-terror", "maskofanger", "maskofjoy", "maskoftolerance", "massdispel", "masshisteria", "massinvisibility", "master reweaver", "master's command", "matey", "mateypro", "matriarchclaw", "matriarchspeed", "mauling swipe", "meat", "meatbag", "meatfeast", "meditate", "meditation beads", "meditative-recovery", "megaphone", "melancholy", "melodicrhythm", "melt armor", "meltedplating", "meltingflame", "mental leash", "mentalscavengers", "mentalscavengersrare", "mentalshake", "mentalshell", "merchantbadge", "merciful", "merciless", "mesmericmirage", "metalblob", "metalpuddle", "metalsplash", "meteor shower", "meteorite", "midnight gloves", "mighty stomp", "mildbroth", "mimic", "mimy", "minbook", "mind fog", "mind numbing", "mind shatter", "mind spike", "mindblast", "mindbolt", "mindgame", "mindhavoc", "mindhavocblue", "mindpiercer", "mindshard", "mindsilence", "mindsoul", "mindstorm", "mindtheft", "mindtrick", "mindtwist", "mindvisions", "minotaurhorn", "minotaurspeed", "miracle mommy", "mirror buckler", "mirror shard lash", "mirrorimages", "mirrorofkalandra", "misery", "missilebarrage", "mistveil", "mixedsalad", "mjolnir", "mnemrunestone", "molebuster", "mom power", "monarch’s hand", "monkey agility", "moonbeam", "mooncatalyst", "moonclaw fragment", "moonfire", "moonguard", "moonhide cloak", "morningstar", "mortalstrike", "mortarandpestle", "mortisportrait", "mosquito", "motherly  instinct", "mountainking", "mozzy", "multishot", "musicsheet", "mysticalice", "mysticstaff", "naturescall", "necromancerrobe", "necronomicon", "necropotence", "necroticburst", "nephridiumacid", "netherblade", "neurotoxin", "neverendingstory", "neverfrost", "newfound power", "nightmare", "nightmare coils", "nightmare echo", "nightmare hide", "nightmare image", "nightmare requiem", "nightmare sweep", "nightmarestorm", "nightterror", "nightveil", "ninjascroll", "nobleshield", "nochefarolillos", "nochemistica", "nocturnal assault", "nomad_s-wrap", "noxiouseruption", "noxiousinjection", "noxiousparasites", "nullifier", "numbing mist", "numbingstrike", "obelisk scroll", "obfuscate", "oblivion", "oblivion pulse", "obscurebarrier", "obsianvil", "obsiboots", "obsidian-imprint", "obsidiandagger", "obsidianflyingmachine", "obsidianflyingmachinepet", "obsidiantower", "obsiring", "obsirod", "octopus_pet", "octopus_petupgraded", "oculy", "odeofwar", "odins_wisdom", "omenofperil", "omnipotenceb", "omniscience", "one lion army", "onslaught", "onyxamulet", "opalring", "opening riff", "openwound", "oppresionholy", "oppresionshadow", "oppressivegrip", "orbofstorms", "orby", "osobossportraitpequeño", "overbearingroar", "overgrowth", "overheat", "overpower", "owl_s eye pendant", "owlblessing", "owlscreech", "oxidant", "oxpecker-charm", "oxy", "oxy-corrupted", "pacifism", "pack instinct", "painful thorns", "painsuppression", "paladingauntlets", "panacea", "pancakes", "panda dumpling", "pandemonium", "pandorasbox", "panicscream", "panopticon gaze", "paralizingvenom", "parasite", "parrot", "parrot_upgraded", "parry", "parting-trick", "past", "payback", "pearlbelt", "pebblethrow", "peck", "penance", "pendulum", "penitencering", "perceptive", "perfectparry", "perniciousclaw", "pestilence", "pet (leech)", "pet (leech) skin1", "pet (vampire bat)", "pet (vampire bat) skin1", "pet (wraith)", "pet (wraith) skin1", "pet oxy corrupted sliced", "pet oxy sliced", "pet trainer", "pet1_boar", "pet1b_boar", "pet2_bird", "pet2b_bird", "petardos", "petcocoon", "phantasmal charge", "phantom", "phantomcannon", "phantomechoes", "phantoms wrath", "phantomslash", "phase pounce", "phase step", "phoenix", "pickpocket", "piercing blink", "piercing gaze", "piercing roar", "piercing sight", "piercing thrust", "piercinghowl", "piercingstrikefire", "piercingstrikeshadow", "piercingstrikesholy", "piggybank", "pillage", "piousring", "pirategrog", "piratehat", "piratejoke", "placeholder", "plaguerat", "plagueshot", "plains-pride", "planarguard", "planarretreat", "planarrifts", "plasmacannon", "platemail", "platinumring", "plumbing", "pointblankblast", "pointyhat", "poison immunity", "poison spray", "poisoncatalyst", "poisondart", "poisoneddagger", "poisoneddaggers", "poisonfields", "poisonflask", "poisonousassault", "poisonousbite", "poisonousbreath", "poisonousshot", "poisonsplash", "poisonsplashitem", "poisonspray", "pommel", "pouchofweapons", "pounce from shadows", "pound", "powdercask", "powercoil", "powerglove", "praisethesun", "prayerofhealing", "prayerofprotection", "precaution", "precisestrike", "precision strike", "predator", "predator_s charge", "predator_s claim", "premature_hatchling", "premiummeat", "prescription", "present", "primal fury", "primalnecklace", "prism eye-gem", "prismatic-wrath", "prismaticfield", "profane", "proficient", "prophetstaff", "protect", "protectfromevil", "protective beat", "provocative bellow", "provoke", "provokeb", "prowl", "prowler_s bite", "proximitymines", "psychic drain", "psychichscream", "psychological-knot", "pufferfish", "pulsingheal", "pulsingvitality", "pulverize", "pulverizing peck", "pummel", "punch", "puncture", "purgethewicked", "purgingflame", "purgingray", "purgingwind", "purifyingresonance", "purpletentacle", "purrification", "pushforward", "putrefaction", "pyroblast", "pyromancerrobe", "qilin's charging horn", "quench thirst", "quick_concoction", "quickshot", "quill", "rabid", "rabidbite", "radiance", "radiant plumage", "radiant smite", "radiantassault", "radiantburst", "radioactivity", "raiderslicer", "rain", "raincoat", "rainofarrows", "rainofthorns", "rally", "rally cry", "rampage", "rangerarmor", "rapid punches", "rapidfire", "rapidmultiplication", "rapture", "ratareyportraitpequeño", "raven_s oath", "raven_s pact", "ravenrage", "ravenstaff", "raven’s mercy", "rayoffrost", "rayofhope", "razor", "razor plumage", "reactivelaser", "reassemble", "recklesscharge", "recollection", "reconstruct", "recurringnightmare", "redcape", "redemption", "redsteelcloack", "redstorm", "reflective lens", "reforgedcore", "regal cold", "reinforcedarmor", "reinforcedsteel", "rejuvenationpotion", "rend", "renew", "repairarmor", "repairkit", "repetitiontraining", "replenishment", "reprisal", "requiem of sanity", "resonantblast", "resonantstrike", "restless spirit charm", "restorative light", "restorative shadow", "resurrection", "retaliator", "revealingflask", "revealingstrike", "revenge", "revenge swing", "reverberantverse", "reverie", "reverie_sgift", "rhino-hide", "rhogorspeed", "ricochet", "rift force", "rift maw", "riftaxe", "riftclaw", "riftpet", "riftpetpro", "riftshard", "riftshield", "rifty", "riftyrare", "ringoffire", "ringofhope", "ringofprotection", "ringsofpower", "riposte", "rise my guardian", "ritual dagger", "roar of the wild", "rob", "rocketboots", "rocky", "rosegarden", "roundshield", "royalcoin", "royalram", "rubyamulet", "rubycuirass", "rudder", "ruinbolt", "ruminant", "rune-catalyst", "runicdice", "runicring", "rupture", "rustbarrage", "rustkingportrait", "rustvolley", "rustyarmor", "rustyboots", "rustyhook", "rustyjaw", "rustyring", "sacred_weaver", "sacredaxe", "sacredblow", "sacredbolt", "sacredceremony", "sacredclaw", "sacredfeather", "sacredfeatherboss", "sacredfist", "sacredground", "sacredguard", "sacredlightning", "sacredrancor", "sacredshot", "sacredtablet", "sactx-0-4096x4096-crunch-items-accesory-jewelry-126ab328", "sad", "safeguard", "sahtipendant", "salt", "salt_water", "samuraiarmor", "sanctification", "sanctuary", "sandstorm", "sandtornado", "sanguine legion", "sanguine rush", "sanguine ward", "sapphireamulet", "sapphirering", "sarcasticsonnet", "sausage", "sausagefactory", "savannah grace", "savannah-claw", "savantrobe", "saveitforlater", "sawblade", "sawtoothknife", "scarabcrystal", "scarabgolden", "scarabshield", "scarabya", "scarabyb", "scarred mane tuft", "scatter curse", "scattershot", "scavangerspider_pet", "scavangerspider_pet_pro", "scavenge", "scholarrobe", "scorching gust", "scorching shadows", "scorchingflame", "scorchingray", "scourgeescape", "scrappy", "scrappy1", "scrappy10", "scrappy11", "scrappy12", "scrappy13", "scrappy14", "scrappy15", "scrappy16", "scrappy17", "scrappy18", "scrappy19", "scrappy2", "scrappy20", "scrappy21", "scrappy22", "scrappy23", "scrappy24", "scrappy25", "scrappy3", "scrappy4", "scrappy5", "scrappy6", "scrappy7", "scrappy8", "scrappy9", "scrappyeyes", "scratch", "screwdriver", "scrollofresurection", "scrollofspeed", "scrolloidefense", "scrollointellect", "scry", "scryerstaff", "seahorse", "searing shot", "searingdagger", "searingnova", "searingtouch", "seashell", "seashellamulet", "seashellring", "secondwind", "seductive-gaze", "seed of madness", "selfsacrifice", "selfsuction", "sentryalarm", "serenityring", "serratedweapons", "settarget", "setup", "setupb", "severartery", "severeburn", "sextant", "shacklesofwar", "shadow aegis", "shadow blade", "shadow pounce", "shadow shear", "shadow talons", "shadow toll", "shadowawakening", "shadowbarrage", "shadowbinding", "shadowbolt", "shadowbook", "shadowbound", "shadowcleave", "shadowcloack", "shadowimbuement", "shadowlance", "shadowmend", "shadownova", "shadoworb", "shadowpng", "shadowrune", "shadowslash", "shadowstep", "shadowveil cowl", "shakeitoff", "shamanism", "shardcannon", "shardcicle", "shardscard", "shared suffering", "sharingiscaring", "sharpened sai", "sharpeningknife", "sharpenup", "sharper_s deck", "sharpscimitar", "sharpy", "shateringfists", "shatter", "shatter shot", "shear", "shield maxing", "shieldbash", "shieldbreaker", "shieldcharge", "shieldgenerator", "shieldjammer", "shieldofthorns", "shieldofwarding", "shieldslam", "shieldsmelter", "shieldthrow", "shieldwall", "shieldwallb", "shifting resonance", "shiftingscroll", "shiningforce", "shiv", "shock", "shocknova", "shortsword", "shoulderplate", "shrapnelshot", "sicklestrike", "sidearm", "siege tusk", "siegebreaker", "silencing decree", "silentbacklash", "silver lining", "silverchalice", "silverring", "simplehat", "singingsword", "sinister beam", "siphonlife", "skewering", "skill cards", "skillful", "skullring", "skullsplitter", "skyhunter2", "slash", "slice", "sliceandice", "slime", "slimy", "slingshot", "slippers", "smack down", "small weapon cards", "smallcannon", "smallchest", "smallpouchofweapons", "smellblood", "smite", "smoke and mirrors", "smoke step charm", "smokebomb", "snatchingclaw", "sneakpeek", "sneakystrike", "snipershot", "snowfall", "soap", "solarflare", "solring", "songofcelerity", "songofquickness", "soul creep", "soul reaver", "soul shroud", "soulamulet", "souldrain", "soulharvest", "soullanterrn", "soulseer’s curse", "sovereign rebutal", "sparkoflife", "spear", "spectral shield", "spectral swarm", "spectralbarrage", "spectralcold", "spectralmissiles", "spectralscales", "spell cards", "spellecho", "spicydish", "spider", "spider_hatching", "spiderling", "spiderqueeneye", "spiked armor", "spikedball", "spikedbracers", "spikedshield", "spikedshoulderpads", "spiky gauntlets", "spire rapier", "spirit ember censer", "spirit-deflection", "spiritual cleansing", "spiritualvampirism", "spiritworld", "spoiledmeat", "spreadcorruption", "sprint", "sprout", "spyglass", "squall", "squidtoken", "staff of echoes", "staff-sweep", "stainlesscuirass", "stalking", "stalking gait", "stampede", "stampede-ring", "standardbearer", "standing verdict", "starfall", "staringcontest", "starlit edge", "starrynight", "static field", "static field mfe", "staticcharge", "statustransfer", "steadfastboots", "steadfastshield", "steamroller", "steelfishingarod", "steelforge", "steelskin", "stifle", "stimulantpills", "stimulatingsting", "stingerlaucnher", "stockade", "stomp", "stoneamulet", "stoneconstruct", "stoneconstruct gem", "stonefist", "stonemaul", "stoneskin", "stonewall", "storm", "storm shield", "storm-wrought plating", "storm_channeler", "stormcallerfeather", "stormfury", "storminabottle", "stormjavelin", "stormtiara", "stormtrident", "stormward", "stormy", "stormyfeather", "stormyfeatherboss", "strawhat", "strengthen armor", "stressfulfumes", "strike on strike", "strongmagnet", "strongmojo", "stungrenade", "sturdy stance", "submerge", "subterfuge", "subzero", "success", "suction", "sugarrush", "summonimp", "sun-bound circlet", "sunbeam", "sunder wing", "sunderarmor", "sunforged greatsword", "superconductor", "superhuman punch", "superhuman strength", "supernova", "suppressionhelmet", "surprisebox", "surprisegiftbox", "sweeping slash", "sweepingstrikes", "sweetmelody", "swellup", "swing", "sylviepetpro", "sylviepetregular", "table_s closed", "tabularasa", "tacticalnuke", "tacticalthinking", "tai's staff", "taintedfishingrod", "takecover", "takingaim", "tantrum", "tantrumitem", "target focus", "target vitals", "targeted hunger", "targetshooting", "taste of blood", "tattereddoll", "tax ledger", "tediouspoem", "tempest", "templeamulet", "templelurkers", "templelurkersrare", "temporalchains", "temptation", "terrifying roar", "terrorize", "terrorizinghowl", "teslacoil", "tesseract", "the riddling mask", "the unwritten scroll", "thechosenone", "thedefiler", "theencyclopedia", "thegrinch", "thehunt", "thejuggernaut", "theone", "thepolluter", "theporcupine", "thermalamulet", "thermalring", "thewall", "thick hide", "thick-skull", "thorimsrod", "thorneater", "thornproliferation", "thornyring", "thors_might", "thought-pipe", "thousand-strikes", "thousandneedles", "threadbare reality", "threaten", "three stances sash", "throwbolas", "throwspear", "throwwrench", "thrustwhorty", "thunderbolt", "thunderclap", "thunderslash", "thunderstorm", "tikimask", "timeanomaly", "timepiece", "tinker", "titanfall", "titangauntlets", "tomahawk", "tomato", "tombstonepet", "tome_apprentice", "tome_arsenal", "tome_balance", "tome_basthet", "tome_battlefield", "tome_caravan", "tome_croco", "tome_elvenarmory", "tome_elvenemporium", "tome_elvenforest", "tome_feline", "tome_forge", "tome_frozenhouse", "tome_grave", "tome_harpies", "tome_heron", "tome_lavarub", "tome_mansion", "tome_puerto", "tome_reliquary", "tome_restaqua", "tome_rings", "tome_sdomes", "tome_serpent", "tome_sfortres", "tome_shop4", "tome_shopaqua", "tome_shopsen", "tome_skraken", "tome_smedic", "tome_smith", "tome_srestautant", "tome_sshell", "tome_streasure", "tome_sunkenaltar", "tome_sunkenboss", "tome_sunkenmine", "tome_sunkenpit", "tome_sunkentulah", "tome_svillage", "tome_throne", "tome_treasure", "tome_tsnemo", "tome_upriforgee", "tome_upriforgel", "tome_upriforgeu", "tome_velkashop", "tome_voodoo", "tomeofintellect", "toolbox", "topazring", "torch", "torching", "tormentofthorns", "totaleclipse", "totem of flames", "touristmap", "toxic ambush", "toxic nocturne", "toxic suffocation", "toxicblob", "toxicpuddle", "toxicrain", "toxicretaliation", "toxicsplash", "toxicstrike", "trace", "tradingicons_56", "trample", "tranquility", "transcend", "transcendence", "transcribe", "transfer pain", "transfusion", "transmision", "treasure avalanche", "treat", "trebuchet", "tresdragones", "tribal-drum", "tribal-shield", "trick", "trickortreat", "trickortreat2", "trunk whip", "trunkya", "tsavorite ring", "tulahspeed", "tuneup", "turban", "turboboots", "turtle shell", "tuskbarrage", "tuskcharge", "twilight moon staff", "twilightslauger", "twilightswamp", "twin fangs", "twin fury", "twin impact", "twin strike", "twinblades", "twinscrolls", "twistedmindfulness", "twitching frenzy", "typhoon", "tyrant_s eye", "tyrantnecklace", "ultraregeneration", "umbral descent", "umbral pulse", "umbral veil", "undeathichor", "undying embrace", "undyingwill", "unforgivingnature", "ungodlystrengh", "unholyhammer", "unholysmite", "unholysotrm", "unleashed", "unstablepower", "unstoppable charge", "unthrustwhorty", "unwaveringfaith", "up_robo_balanced", "up_robo_blowtorch", "up_robo_cannon", "up_robo_charged", "up_robo_cooling", "up_robo_disc", "up_robo_engraved", "up_robo_heavy", "up_robo_lightweight", "up_robo_spiked", "uproot", "upwind", "useless item", "uselessletter", "vaccine", "valiantdefender", "vampire-bat", "vampire-bat-v2", "vampiric-frenzy", "vampirictouch", "vampirictutor", "vampirism", "vanish", "vanishinglight", "vault of riches", "veiled bonds", "veilofshadows", "veloguard", "vengance", "vengeful screech", "venomamulet", "venomfang", "venomflask", "venomous bite", "veteranarmor", "vexingcrescendo", "viciousbite", "vigilance", "vigor", "vigorous", "vigorousfury", "vilegas", "vilegash", "vilelance", "vilering", "vindictive precision", "violentburst", "violet flask", "viper strike", "viperring", "viperstrike", "virulentreaction", "virulentring", "viscousshield", "visionring", "vitality totem", "vitalitydrain", "vitalize", "vitalizingserenade", "vodoodoll", "void gaze", "void-repulse", "voidcrush", "voidmemory", "volatilecore", "volcanicaxe", "volley", "vow of embers", "vow of madness", "vow of ruin", "warbanner", "wardrum", "warhammer", "warpaint", "warriorcode", "warseal", "waterblob", "waterhole-flask", "watering", "waterjet", "waterpuddle", "waterskin", "watersplash", "waterspray", "watervase", "wayfarer's-sack", "weakeningaze", "weaponcache", "weave unraveling", "web", "webweaver", "wellfed", "whack", "whirlwind", "whisperinglies", "whiteflame", "whoolyhat", "wickedcraftsman", "wildcharge", "wildclaw", "wildhunt", "wildroar", "winds of removal", "windsofamnesia", "wingblade", "wingedhelm", "wingedwand", "wings_of_heaven", "winteriscoming", "winterorb", "wintersnighttale", "wishy", "witch_s curse", "wither", "withering", "wolf", "wolfastral", "wolfguard", "wolfhound", "wolfskincloack", "wolfslayer", "wolfycard", "wolfyrarecard", "wollyshell", "woodencrosier", "worldinflames", "wraith", "wraith-v2", "wraithconvertation", "wraithencourage", "wraithtransfer", "wreckingball", "wrench", "xulrunestone", "yangritual", "yggdrasilroot", "yinritual", "yinyangbadge", "yinyangbolt", "ylmerbranch", "yoggercleaver", "yoggerspeed", "yoggersteal", "zap"];
 
 const defaultCustomSprites = ["ss_arcaneritual", "ss_astralprojection", "ss_awakening", "ss_beckoningdeath", "ss_bladeofnature", "ss_blight", "ss_bloodmoney", "ss_bloodthirsty", "ss_bombearrings", "ss_book1", "ss_book2", "ss_book3", "ss_calloftheobelisk", "ss_cataclysm", "ss_celestialbeing", "ss_charge_rattery", "ss_crackofthunder", "ss_darkblade", "ss_darkmatter", "ss_darknlight", "ss_despairingdepths", "ss_devour", "ss_divinepresence", "ss_duplikate", "ss_eclipse", "ss_fireicelightning", "ss_flowerblade", "ss_flushwithfrogs", "ss_flyfree", "ss_frogchoir", "ss_frogfam", "ss_frostblade", "ss_furiousflames", "ss_gearup", "ss_glassring", "ss_goldenapple", "ss_goldrubyring", "ss_handoffate", "ss_hands_darkness", "ss_hedgewitch_breakthrough", "ss_hedgewitch_concordance", "ss_hedgewitch_control", "ss_hedgewitch_crossover", "ss_hedgewitch_defensive", "ss_hedgewitch_delight", "ss_hedgewitch_family", "ss_hedgewitch_hoard", "ss_hedgewitch_incandescent", "ss_hedgewitch_innerfury", "ss_hedgewitch_invocation", "ss_hedgewitch_magictouch", "ss_hedgewitch_portal1", "ss_hedgewitch_portal2", "ss_hedgewitch_portal3", "ss_hedgewitch_portal4", "ss_hedgewitch_powerglow", "ss_hedgewitch_sacrifice", "ss_hedgewitch_spiritswithin", "ss_hedgewitch_spiritswithout", "ss_hedgewitch_terror", "ss_hedgewitch_uncontrolled", "ss_hellfire_earrings", "ss_horde", "ss_imbuedelectricity", "ss_koalesce", "ss_luckydice", "ss_luckydice2", "ss_mindhammer", "ss_murderousintent", "ss_naturalbeauty", "ss_naturebloom", "ss_naturesblessing", "ss_naturesfury", "ss_newdawn", "ss_purpleblade", "ss_ratarmy", "ss_ratarmy2", "ss_righteousrod", "ss_ringofstone", "ss_risingdarkness", "ss_rune1", "ss_rune2", "ss_runicshackles", "ss_sanguinescroll", "ss_scroll1", "ss_scroll2", "ss_selfenchant", "ss_serpent", "ss_silverrubyring", "ss_songofthesea", "ss_spicypasta", "ss_starbody", "ss_stormblade", "ss_sunrise", "ss_sunspot", "ss_swashbucklunge", "ss_swordofflowers", "ss_thousandyardstare", "ss_triumph", "ss_unadultpern", "ss_virtuousjustice", "ss_voidstone", "ss_wand1", "ss_wand2", "ss_wand3", "ss_wand4", "ss_weatherblade", "ss_whiteflag", "ss_whiteflag2"];

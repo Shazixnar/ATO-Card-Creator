@@ -156,7 +156,7 @@
       });
     });
     ['select_effect_pre_action', 'select_effect_caster', 'select_effect_target',
-      'select_effectitemowner', 'select_effect_trail'].forEach(function (selectId) {
+      'select_effectitemowner', 'select_item_effect_caster', 'select_item_effect_target', 'select_effect_trail'].forEach(function (selectId) {
       var sel = document.getElementById(selectId);
       if (!sel) return;
       sel.addEventListener('change', function () {

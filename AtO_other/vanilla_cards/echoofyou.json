@@ -31,6 +31,10 @@
                 "Condition": "None",
                 "RequireStanza": 0,
                 "RequireStanzaLead": 0,
+                "RequiredTargetAuraCurse": null,
+                "RequiredTargetAuraCurse2": null,
+                "RequiredTargetAuraCurseAbsent": false,
+                "RequiredTargetHpBelowPercent": 0,
                 "SpecialValue": {
                     "AuraCurseName": null,
                     "HasValue": false,
@@ -40,6 +44,7 @@
                     "ValueType": "None",
                     "Value": "None"
                 },
+                "SplitAcrossTeam": false,
                 "Target": "Self",
                 "Type": "Aura"
             },
@@ -49,6 +54,10 @@
                 "Condition": "None",
                 "RequireStanza": 0,
                 "RequireStanzaLead": 0,
+                "RequiredTargetAuraCurse": null,
+                "RequiredTargetAuraCurse2": null,
+                "RequiredTargetAuraCurseAbsent": false,
+                "RequiredTargetHpBelowPercent": 0,
                 "SpecialValue": {
                     "AuraCurseName": null,
                     "HasValue": false,
@@ -58,12 +67,14 @@
                     "ValueType": "None",
                     "Value": "None"
                 },
+                "SplitAcrossTeam": false,
                 "Target": "Self",
                 "Type": "Aura"
             }
         ],
         "HasAuraSelf": true,
         "HasAuraSelfTeam": false,
+        "HasAuraSides": false,
         "HasAuraTarget": false,
         "HasAuras": true,
         "UseRandomAura": false
@@ -138,6 +149,7 @@
     "EffectTrailAngle": "Horizontal",
     "EffectTrailRepeat": false,
     "EffectTrailSpeed": 1,
+    "EnchantCaster": false,
     "EnchantDamagePreCalculated1": 0,
     "EnchantDamagePreCalculated2": 0,
     "EnergyCost": 0,
@@ -152,7 +164,7 @@
     "ExhaustCounter": 0,
     "ExtraSummons": [],
     "FlipSprite": false,
-    "Fluff": "Guess who!",
+    "Fluff": "猜猜看是谁！",
     "FluffPercent": 100,
     "GoldGainQuantity": 0,
     "GrantStanza": 0,
@@ -201,12 +213,23 @@
     "MaxInDeck": 0,
     "Metamorph": false,
     "MoveToCenter": false,
+    "NextCardEffects": {
+        "EnergyRefundOnKill": 0,
+        "GrantsBuffs": false,
+        "HasNextAttackBuff": false,
+        "NextAttackBonusDamage": 0,
+        "NextAttackCurse": null,
+        "NextAttackCurseCharges": 0,
+        "NextAttackRepeat": 0,
+        "NextCardEnergyCostReduce": 0
+    },
     "ParodyActivation": true,
     "ParodyCopyAuraCurse": true,
     "ParodyCopyAurasOnly": false,
     "ParodyCopyingTargetCardsAmount": 3,
     "ParodyPurgeDispelAuraCurseSelf": true,
     "ParodySkipModel": false,
+    "PercentPurges": [],
     "PetActivation": "None",
     "PetBonusDamageAmount": 0,
     "PetBonusDamageType": "None",
@@ -233,6 +256,7 @@
     "ReduceAuras": 0,
     "ReduceCurses": 0,
     "RelatedCards": [],
+    "ReverseTargetLabel": false,
     "SelfHealthLoss": {
         "SelfHealthLoss": 0,
         "SpecialValue": {
@@ -267,6 +291,7 @@
     "SummonUnitNum": 0,
     "Target": "随机英雄",
     "TargetData": {
+        "HeroSideLabel": false,
         "TargetPosition": "Random",
         "TargetSide": "Enemy",
         "TargetType": "Single"
@@ -274,8 +299,16 @@
     "TargetPosition": "Random",
     "TargetSide": "Enemy",
     "TargetType": "Single",
+    "TeamHealAuraCurses": [],
+    "TeamHealAuraCursesRequireStanza": 0,
+    "TeamHealAuraCursesRequireStanzaLead": 0,
+    "TeamHealAuraCursesTarget": "None",
+    "TeamHealCursesCount": 0,
+    "TeamReduceCurses": [],
     "TempAttackSelf": false,
     "TransferCurses": 0,
+    "TransferCursesRequireStanza": 0,
+    "TransferCursesRequireStanzaLead": 0,
     "Upgrade": {
         "CardUpgraded": "No",
         "UpgradedFrom": "",

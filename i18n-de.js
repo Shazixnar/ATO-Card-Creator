@@ -268,7 +268,7 @@ window.ATO_DICT_DE = {
   "EffectTrailAngle": "EffectTrailAngle",
   "Repeat Trail": "Repeat Trail",
   "X Equals": "X entspricht",
-  "Legacy X slots are kept here for compatibility. SpecialValue2 was the second X source in older game versions; vanilla descriptions never printed its \"X equals\" note, so it is configured separately.": "Legacy-X-Slots bleiben hier aus Kompatibilitätsgründen. SpecialValue2 war in älteren Spielversionen die zweite X-Quelle; die Originalbeschreibung zeigte nie den Hinweis \"X entspricht\", daher wird es separat konfiguriert.",
+  "Choose one source per effect. The preview labels distinct formulas X, Y and Z. Most modifiers are percentages (50 = ×0.5). Total curse charges use a direct multiplier.": "Wähle pro Effekt eine Quelle. Die Vorschau kennzeichnet verschiedene Formeln mit X, Y und Z. Die meisten Modifikatoren sind Prozentwerte (50 = ×0,5). Gib bei Fluchstapeln des Ziels den Faktor direkt ein.",
   "New cards should use one X source per effect instead.": "Neue Karten sollten stattdessen pro Effekt eine X-Quelle verwenden.",
   "Special Value 1": "Spezialwert 1",
   "Special Value": "Spezialwert",

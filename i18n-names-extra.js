@@ -99,7 +99,7 @@ window.ATO_CARD_ZH_EXTRA = {
   "shiftingresonance": "流转共鸣",
   "soloperformance": "独奏",
   "soulamulet": "灵魂护符",
-  "spellsword": "魔剑士",
+  "spellsword": "法术之剑",
   "spikedshieldm": "尖刺盾",
   "spiritdeflection": "灵魂偏斜",
   "stanza": "诗节",

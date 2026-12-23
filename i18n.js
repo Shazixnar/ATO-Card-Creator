@@ -203,6 +203,7 @@
   "Cards to Reduce": "要降低费用的牌",
   "Cost Reduction": "费用降低",
   "Highest Cost": "最高费用",
+  "Lowest Cost": "最低费用",
   "Permanently": "永久",
   "Only if cost ≥": "仅当费用 ≥",
   "Gain Energy": "获得能量",
@@ -308,7 +309,7 @@
   "EffectTrailAngle": "轨迹角度",
   "Repeat Trail": "重复轨迹",
   "X Equals": "X 等于",
-  "Legacy X slots are kept here for compatibility. SpecialValue2 was the second X source in older game versions; vanilla descriptions never printed its \"X equals\" note, so it is configured separately.": "这里保留旧版 X 槽位以兼容旧数据。SpecialValue2 是旧版游戏里的第二个 X 来源，但原版描述生成器从不输出它的「X 等于」说明，所以编辑器把它单独配置。",
+  "Choose one source per effect. The preview labels distinct formulas X, Y and Z. Most modifiers are percentages (50 = ×0.5). Total curse charges use a direct multiplier.": "每项效果可选一个来源。预览用 X、Y、Z 区分不同公式。多数倍率按百分比填写（50 表示 ×0.5），目标诅咒总层数直接填写倍数。",
   "New cards should use one X source per effect instead.": "新卡建议改为每个效果各自使用一个 X 来源。",
   "Special Value 1": "特殊值 1",
   "Special Value": "特殊值",
@@ -595,6 +596,64 @@
   if (window.ATO_ENUM_DE) {
     Object.keys(window.ATO_ENUM_DE).forEach(function (k) { DE[k] = window.ATO_ENUM_DE[k]; });
   }
+  const extraLabels = {
+    'Specific aura or curse': ['指定光环或诅咒', 'Einzelne Aura oder einzelner Fluch'],
+    'Reduce on self': ['减少自身状态', 'Bei dir verringern'],
+    'Spellsword is always cleared after damage.': ['法术之剑在伤害结算后全部清除，不能按比例减少。', 'Zauberschwert wird nach dem Schaden vollständig entfernt.'],
+    '0 or 100 clears the selected status. Choose None to disable.': ['填 0 或 100 会清除所选状态。选「无」关闭效果。', '0 oder 100 entfernt den Status. „Keine“ deaktiviert den Effekt.'],
+    'Increase': ['增加', 'Erhöhen'], 'Reduce': ['减少', 'Verringern'], 'Recipient': ['作用对象', 'Empfänger'],
+    'Set increase': ['设置增幅', 'Übernehmen'], 'Stack adjustments': ['指定层数增减', 'Stapel anpassen'],
+    'Uses a status slot and an X formula. +100% doubles the stacks.': ['占用一个状态栏位和一个 X 公式。增加 100% 即翻倍。', 'Belegt einen Statusplatz und eine X-Formel. +100 % verdoppelt die Stapel.'],
+    'Add adjustment': ['添加增减', 'Anpassung hinzufügen'], 'Remove adjustment': ['移除此项', 'Anpassung entfernen'],
+    'Adjustment': ['增减方式', 'Anpassung'], 'Stacks': ['层数', 'Stapel'],
+    'Reduction leaves at least one stack on self. Increase applies your stacks plus the amount to the target.': ['减少自身层数时至少保留 1 层。增加时，向目标施加自身层数与填写层数之和。', 'Beim Verringern bleibt dir mindestens ein Stapel. Beim Erhöhen erhält das Ziel deine Stapel plus den eingetragenen Wert.'],
+    'Select an aura or curse.': ['请先选择光环或诅咒。', 'Wähle eine Aura oder einen Fluch.'],
+    'No free status slot. Existing effects were kept.': ['没有空闲的同类状态栏位。已保留原有效果。', 'Kein passender Statusplatz frei. Die Effekte bleiben unverändert.'],
+    'No free X formula. Existing effects were kept.': ['没有空闲的 X 公式。已保留原有效果。', 'Keine X-Formel frei. Die Effekte bleiben unverändert.'],
+    'Apply to target': ['对目标施加', 'Auf das Ziel anwenden'],
+    'Your stacks': ['自身层数', 'Eigene Stapel'], 'Target stacks': ['目标层数', 'Stapel des Ziels'],
+    'Reduce your': ['减少自身的', 'Verringere eigene'], 'Convert all curses into': ['将所有诅咒转化为', 'Verwandle alle Flüche in'],
+    'Stacks of Stolen Auras': ['偷取的光环总层数', 'Stapel gestohlener Auren'], 'Stolen Auras': ['偷取的光环数量', 'Gestohlene Auren'],
+    'Transferred Curses': ['转移的诅咒数量', 'Übertragene Flüche'], 'Purged Auras': ['净化的光环数量', 'Entfernte Auren'],
+    'Sacrificed Health': ['献祭的生命值', 'Geopferte LP'], 'Total Curse Charges on Target': ['目标诅咒总层数', 'Fluchstapel des Ziels'],
+    'Cards Played Last Turn': ['上回合打出的牌数', 'Im letzten Zug gespielte Karten'], 'Nightmare Echoes played': ['打出的梦魇回响数量', 'Gespielte Albtraumechos'],
+    'Add to top of deck': ['置于牌堆顶', 'Oben aufs Deck legen'], 'Add to discard pile': ['放入弃牌堆', 'Auf den Ablagestapel legen'],
+    'Magic Knight': ['魔法骑士', 'Magieritter'], 'Dust': ['粉尘', 'Staub'], 'Cardrandom': ['随机卡牌', 'Zufällige Karte'],
+    'How many turns?': ['持续回合数', 'Anzahl der Züge'], 'Uses (0 = unlimited)': ['触发次数（0 为不限）', 'Einsätze (0 = unbegrenzt)'],
+    'Spellsword': ['法术之剑', 'Zauberschwert'], 'Infuse': ['灌注', 'Einflößen'],
+    'Haste': ['急速', 'Eile'], 'Daze': ['晕眩', 'Benommenheit'], 'Insane': ['疯狂', 'Wahnsinn'], 'Chill': ['冰冻', 'Frost'],
+    'Invulnerable (unremovable)': ['无敌（不可移除）', 'Unverwundbarkeit (nicht entfernbar)'],
+    'Lucky Scarab': ['幸运圣甲虫', 'Glücksskarabäus'], 'Resonance': ['共鸣', 'Resonanz'],
+    'Blue Rune': ['蓝色符文', 'Blaue Rune'], 'Green Rune': ['绿色符文', 'Grüne Rune'], 'Red Rune': ['红色符文', 'Rote Rune'],
+    'Blunt Resist': ['打击抗性', 'Schlagwiderstand'], 'Cold Resist': ['寒冰抗性', 'Kältewiderstand'],
+    'Fire Resist': ['火焰抗性', 'Feuerwiderstand'], 'Holy Resist': ['神圣抗性', 'Heiligwiderstand'],
+    'Lightning Resist': ['闪电抗性', 'Blitzwiderstand'], 'Mind Resist': ['心灵抗性', 'Psychowiderstand'],
+    'Piercing Resist': ['刺击抗性', 'Stichwiderstand'], 'Shadow Resist': ['暗影抗性', 'Schattenwiderstand'],
+    'Slashing Resist': ['斩击抗性', 'Schnittwiderstand'], 'Stanza': ['诗节', 'Strophe'],
+    'Enemy Stanza I': ['敌方诗节 I', 'Gegnerische Strophe I'], 'Enemy Stanza II': ['敌方诗节 II', 'Gegnerische Strophe II'],
+    'Enemy Stanza III': ['敌方诗节 III', 'Gegnerische Strophe III'], 'Stealth Bonus': ['潜行加成', 'Tarnbonus'],
+    'Exhaust': ['衰竭', 'Erschöpfung'], 'Exposed': ['揭穿', 'Entblößt'], 'Leech': ['吸血', 'Saugen'],
+    'Paralyze': ['麻痹', 'Lähmung'], 'Reloading': ['重新加载中', 'Nachladen'], 'Rust': ['锈蚀', 'Rost'],
+    'Sight (hero)': ['预见（英雄）', 'Sicht (Held)'], 'Sleep': ['睡眠', 'Schlaf'],
+    'Hero with least Block': ['格挡最低的英雄', 'Held mit dem geringsten Block'],
+    'SelfEnemy (??? e.g. Hexproof)': ['自身（敌方）', 'Selbst (Gegner)'],
+    'Applies a curse': ['施加诅咒时', 'Beim Verfluchen'], 'Combat corruption round start': ['腐化战斗轮开始时', 'Rundenbeginn im Verderbniskampf'],
+    'Leech explosion': ['吸血引爆时', 'Bei Saugen-Explosion'], 'Character killed': ['角色死亡时', 'Beim Tod eines Charakters'],
+    'Combat card played': ['打出战斗牌时', 'Beim Ausspielen einer Kampfkarte'], 'Block depleted': ['格挡耗尽时', 'Wenn der Block aufgebraucht ist'],
+    'After dealing cards': ['发牌后', 'Nach dem Austeilen'], 'Physical damage taken': ['受到物理伤害时', 'Bei physischem Schaden'],
+    'Elemental damage taken': ['受到元素伤害时', 'Bei Elementarschaden'], 'Mystical damage taken': ['受到神秘伤害时', 'Bei mystischem Schaden'],
+    'Manual activation': ['手动触发', 'Manuelle Aktivierung'], 'Overhealed': ['受到过量治疗时', 'Bei Überheilung'],
+    'Automatic pet activation': ['宠物自动触发时', 'Bei automatischer Haustieraktivierung'], 'After casting an Echo Spell': ['施放回响法术后', 'Nach einem Echozauber'],
+    'Echo Spell (overpowered)': ['回响法术（强化）', 'Echozauber (verstärkt)'], 'Echo Spell (economy)': ['回响法术（节能）', 'Echozauber (sparsam)'],
+    'Aura/Curse 2': ['光环／诅咒 2', 'Aura/Fluch 2'], 'Aura/Curse 3': ['光环／诅咒 3', 'Aura/Fluch 3'],
+    'Item caster effect': ['物品施放者特效', 'Gegenstandseffekt beim Anwender'], 'Item target effect': ['物品目标特效', 'Gegenstandseffekt beim Ziel'],
+    'Alternate art · preview only': ['同名卡图 · 仅供预览', 'Alternativbild · Nur Vorschau'], 'No original art available': ['暂无原图', 'Kein Originalbild verfügbar']
+  };
+  Object.assign(extraLabels, window.ATO_EFFECTS.labels);
+  for (const [key, labels] of Object.entries(extraLabels)) {
+    DICT[key] = labels[0];
+    DE[key] = labels[1];
+  }
   const ATTRS = ['placeholder', 'title', 'aria-label', 'data-bs-title', 'data-bs-content', 'alt'];
   const SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
   // 语言：'en' | 'zh' | 'de'。切换靠 localStorage + reload，所以页面生命周期内不会变。
@@ -648,19 +707,23 @@
     Object.keys(window.ATO_CARD_ZH_EXTRA).forEach(function (k) { ZH_CARD[k] = window.ATO_CARD_ZH_EXTRA[k]; });
   }
   const ZH_CARD_EN = window.ATO_CARD_EN_ZH || {};
-  const ZH_SPRITE = window.ATO_SPRITE_ZH || {};
-  const DE_CARD = window.ATO_CARD_DE || {};
+  const assets = window.ATO_VANILLA_ASSETS;
+  Object.assign(ZH_CARD, assets.zh.cards, window.ATO_GAME_DATA.titles);
+  const ZH_SPRITE = Object.assign(window.ATO_SPRITE_ZH || {}, assets.zh.sprites);
+  const DE_CARD = Object.assign(window.ATO_CARD_DE || {}, assets.de.cards, window.ATO_GAME_DATA.german);
   function slugKey(s) {
     return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
   }
   // 原版卡表里有一批带 mnp / v2mnp 后缀的条目，去掉后缀再查一次能多覆盖一部分。
   function nameKeys(name, id) {
     const keys = [];
+    const reference = String(name || '').match(/^rptd_c_(.+)_name$/);
+    if (reference) keys.push(reference[1]);
     if (id) keys.push(String(id).toLowerCase());
     if (name) keys.push(slugKey(name));
     const stripped = [];
     for (const k of keys) {
-      const s = k.replace(/(v2)?mnp$/, '');
+      const s = k.replace(/(v2)?mnp[ab]?$/, '');
       if (s && s !== k && keys.indexOf(s) < 0 && stripped.indexOf(s) < 0) stripped.push(s);
     }
     return keys.concat(stripped);
@@ -687,10 +750,10 @@
     if (!localized) return raw;
     const k = String((key || name || '')).toLowerCase();
     if (lang === 'de') {
-      const de = DE_CARD[k] || (raw ? DE_CARD[slugKey(raw)] : null);
+      const de = assets.de.sprites[k] || DE_CARD[k] || DE_CARD[slugKey(k)] || DE_CARD[slugKey(raw)];
       return de || raw;
     }
-    const zh = ZH_SPRITE[k] || (raw ? ZH_SPRITE[slugKey(raw)] : null);
+    const zh = ZH_SPRITE[k] || ZH_SPRITE[slugKey(k)] || ZH_CARD[slugKey(k)] || ZH_SPRITE[slugKey(raw)];
     return zh || raw;
   }
   window.atoCardName = cardNameZh;
@@ -772,6 +835,70 @@
   const DESC_DICT_DE = window.ATO_DESC_DE || {};
   const DESC_NDICT_DE = {};
   Object.keys(DESC_DICT_DE).forEach(function (k) { DESC_NDICT_DE[norm(k)] = DESC_DICT_DE[k]; });
+  const phrases = {
+    'into your discard pile': ['放入你的弃牌堆', 'auf deinen Ablagestapel'],
+    'All monsters recover': ['所有怪物恢复', 'Alle Monster erhalten'],
+    '[For every 1 charge of': ['[每施加 1 层', '[Pro Ladung'],
+    '[When you apply': ['[当你施加', '[Beim Anwenden von'], '[When you play a': ['[当你打出', '[Beim Ausspielen von'],
+    '[Damaged by others]': ['[受到他人伤害时]', '[Bei Schaden durch andere]'],
+    'For every': ['每消耗 1 点', 'Pro verbrauchter'], 'used:': ['时：', ':'], 'or': ['或', 'oder'],
+    'heal done': ['治疗量', 'Gewirkte Heilung'], 'heal received': ['受到的治疗', 'Erhaltene Heilung'],
+    'resistance': ['抗性', 'Widerstand'], 'regeneration': ['再生', 'Regeneration'], 'per hero': ['每名英雄', 'pro Held'],
+    'chance to: dispel': ['概率驱散', 'Chance auf Auflösung'], 'that leaves your hand empty': ['后手牌为空', 'und danach keine Handkarten mehr hast'],
+    'on monsters have': ['在怪物身上', 'auf Monstern hat'], 'on heroes have': ['在英雄身上', 'auf Helden hat'],
+    'on heroes give': ['在英雄身上提供', 'gewährt Helden'], 'charged on monsters explode at': ['在怪物身上的引爆层数为', 'auf Monstern explodiert bei'],
+    'into your deck': ['洗入你的牌堆', 'in dein Deck'], 'into target\'s deck': ['洗入目标牌堆', 'ins Deck des Ziels'],
+    'on top of target\'s deck': ['置于目标牌堆顶', 'oben auf das Deck des Ziels'], 'on target\'s discard pile': ['置于目标弃牌堆', 'auf den Ablagestapel des Ziels'],
+    'from your hand': ['从你的手牌中', 'aus deiner Hand'], 'in your hand': ['在你手牌中', 'auf deiner Hand'],
+    'from your hand on top of your deck': ['从手牌置于牌堆顶', 'aus deiner Hand oben auf dein Deck'],
+    'from your hand and put it at top of target\'s deck': ['从手牌置于目标牌堆顶', 'aus deiner Hand oben auf das Deck des Ziels'],
+    'from your hand and shuffle it in target\'s deck': ['从手牌洗入目标牌堆', 'aus deiner Hand ins Deck des Ziels mischen'],
+    'from your discard pile and place it': ['从弃牌堆取出并放置', 'vom Ablagestapel nehmen und ablegen'],
+    'from your discard pile and place it on top of your deck': ['从弃牌堆置于牌堆顶', 'vom Ablagestapel oben auf dein Deck legen'],
+    'from your vanish pile and put it into your hand': ['从消耗堆放入手牌', 'vom Verschwindenstapel auf die Hand nehmen'],
+    'from your draw pile and put them into your hand': ['从抽牌堆放入手牌', 'vom Ziehstapel auf die Hand nehmen'],
+    'and place them into your hand': ['并放入手牌', 'und auf die Hand nehmen'], 'and shuffle them into your deck': ['并洗入牌堆', 'und ins Deck mischen'],
+    'Reduce the cost of the highest cost': ['降低费用最高的', 'Verringere die Kosten der teuersten'],
+    'Reduce the cost of the lowest cost': ['降低费用最低的', 'Verringere die Kosten der billigsten'],
+    '(X = your': ['（X = 自身', '(X = eigene'], '(X = target': ['（X = 目标', '(X = Ziel'], '(X = rune': ['（X = 符文层数', '(X = Runenladungen']
+  };
+  const targets = {
+    'all monsters': ['所有怪物', 'alle Monster'], 'all heroes': ['所有英雄', 'alle Helden'],
+    'a random monster': ['随机怪物', 'ein zufälliges Monster'], 'a random hero': ['随机英雄', 'einen zufälligen Helden'],
+    'a random character': ['随机角色', 'einen zufälligen Charakter'], 'the current target': ['当前目标', 'das aktuelle Ziel'],
+    'the hero with least Block': ['格挡最低的英雄', 'den Helden mit dem geringsten Block'],
+    'the highest HP monster': ['生命最高的怪物', 'das Monster mit den meisten LP'], 'the lowest HP monster': ['生命最低的怪物', 'das Monster mit den wenigsten LP'],
+    'the highest HP hero': ['生命最高的英雄', 'den Helden mit den meisten LP'], 'the lowest HP hero': ['生命最低的英雄', 'den Helden mit den wenigsten LP']
+  };
+  for (const [key, names] of Object.entries(targets)) {
+    phrases['Apply to ' + key] = ['对' + names[0] + '施加', 'Effekt auf ' + names[1] + ':'];
+    phrases['Deal to ' + key] = ['对' + names[0] + '造成', 'Schaden an ' + names[1] + ':'];
+  }
+  for (const [key, pair] of Object.entries(phrases)) {
+    DESC_NDICT[key] = pair[0];
+    DESC_NDICT_DE[key] = pair[1];
+  }
+  const variablePhrases = [
+    [/^- Lasts (\d+) turns? -$/, '- 持续 $1 回合 -', '- Hält $1 Züge -'],
+    [/^- Lasts (\d+) uses? -$/, '- 持续 $1 次 -', '- Hält $1 Einsätze -'],
+    [/^- Chain (\d+) -$/, '- 连锁 $1 -', '- Kette $1 -'], [/^- Jump (\d+) (\([+-]?\d+%\)) -$/, '- 跳跃 $1 $2 -', '- Sprung $1 $2 -'],
+    [/^\[Every (\d+) rounds?\]$/, '[每 $1 轮]', '[Alle $1 Runden]'], [/^\[For every (\d+) charges? of$/, '[每施加 $1 层', '[Pro $1 Ladungen'],
+    [/^\[The next \((\d+)\)$/, '[接下来 $1 张', '[Die nächsten $1'], [/^\[Damaged by others (.+)\]$/, '[受到他人伤害时 $1]', '[Bei Schaden durch andere $1]'],
+    [/^(-?\d+%?) HP$/, '$1 生命', '$1 LP'], [/^Heal yourself for (\d+%) of the damage done$/, '恢复所造成伤害的 $1', 'Heile dich um $1 des verursachten Schadens'],
+    [/^Steal (\d+) auras?$/, '窃取 $1 个光环', 'Stiehl $1 Auren'], [/^Transfer (\d+) curses?$/, '转移 $1 个诅咒', 'Übertrage $1 Flüche'],
+    [/^Discard up to (\d+) of them$/, '最多弃掉其中 $1 张', 'Wirf bis zu $1 davon ab'], [/^Vanish up to (\d+) of them$/, '最多消耗其中 $1 张', 'Lass bis zu $1 davon verschwinden'],
+    [/^Increase aura charges by (\d+%)$/, '光环层数增加 $1', 'Auraladungen +$1'], [/^Increase curse charges by (\d+%)$/, '诅咒层数增加 $1', 'Fluchladungen +$1'],
+    [/^Reduce aura charges by (\d+%)$/, '光环层数减少 $1', 'Auraladungen −$1'], [/^Reduce curse charges by (\d+%)$/, '诅咒层数减少 $1', 'Fluchladungen −$1'],
+    [/^and place (\d+) into your hand$/, '并将 $1 张放入手牌', 'und $1 auf die Hand nehmen'], [/^and place (\d+) on top of your deck$/, '并将 $1 张置于牌堆顶', 'und $1 oben auf dein Deck legen'],
+    [/^and shuffle (\d+) into your deck$/, '并将 $1 张洗入牌堆', 'und $1 ins Deck mischen'], [/^and (\d+)$/, '以及 $1', 'und $1'],
+    [/^from your draw pile and put (\d+) into your hand$/, '从抽牌堆中选 $1 张放入手牌', 'vom Ziehstapel und nimm $1 auf die Hand'],
+    [/^from your draw pile and place (\d+) on top of your deck$/, '从抽牌堆中选 $1 张置于牌堆顶', 'vom Ziehstapel und lege $1 oben auf dein Deck'],
+    [/^Reduce the cost of the \((\d+)\) highest cost$/, '降低费用最高的 $1 张', 'Verringere die Kosten der $1 teuersten'],
+    [/^Reduce the cost of the \((\d+)\) lowest cost$/, '降低费用最低的 $1 张', 'Verringere die Kosten der $1 billigsten'],
+    [/^\(with cost ≥ (\d+)\)$/, '（费用 ≥ $1）', '(Kosten ≥ $1)'], [/^in your hand by (\d+)$/, '的手牌费用 $1 点', 'auf deiner Hand um $1'],
+    [/^in your hand by (\d+) until discarded$/, '的手牌费用 $1 点，直到弃掉', 'auf deiner Hand um $1 bis zum Abwerfen'],
+    [/^by (\d+) until discarded$/, '降低 $1 点，直到弃掉', 'um $1 bis zum Abwerfen'], [/^\(X = rune (×[\d.]+)\)$/, '（X = 符文层数 $1）', '(X = Runenladungen $1)']
+  ];
 
   // 带数字/变量的片段：先整段匹配，避免被词级规则拆坏。
   const DESC_RULES = [
@@ -831,12 +958,33 @@
     let out = null;
     if (Object.prototype.hasOwnProperty.call(T, key)) out = T[key];
     if (out === null) {
+      const summon = key.match(/^Summon (?:(\d+) )?([a-z0-9_]+)$/i);
+      const cost = key.match(/^\(cost (reduced by )?(\d+)( and vanish)?( until discarded| this turn)?\)$/);
+      const action = key.match(/^(Draw|Discard|Discover|Look|Reveal|Shuffle|Pick|Put|Place|Gain|Vanish) (\d+)$/);
+      if (summon && Object.hasOwn(assets[lang].summons, summon[2])) {
+        const unit = (summon[1] ? summon[1] + ' ' : '') + assets[lang].summons[summon[2]];
+        out = lang === 'zh' ? '召唤' + unit : 'Beschwöre ' + unit;
+      } else if (cost) {
+        const duration = cost[4] === ' until discarded' ? ['，直到弃掉', ' bis zum Abwerfen'] : cost[4] ? ['，本回合', ' in diesem Zug'] : ['', ''];
+        out = lang === 'zh' ? '（费用' + (cost[1] ? '降低 ' : ' ') + cost[2] + (cost[3] ? '，消耗' : '') + duration[0] + '）'
+          : '(Kosten ' + (cost[1] ? '−' : '') + cost[2] + (cost[3] ? ', Verschwinden' : '') + duration[1] + ')';
+      } else if (action) {
+        out = (T[action[1]] || tr(action[1])) + ' ' + action[2];
+      } else {
+        for (const rule of variablePhrases) {
+          if (rule[0].test(key)) { out = key.replace(rule[0], rule[lang === 'zh' ? 1 : 2]); break; }
+        }
+      }
+    }
+    if (out === null) {
       for (const rule of R) {
         const m = key.match(rule[0]);
         if (m) { out = key.replace(rule[0], rule[1]); break; }
       }
     }
     if (out === null) {
+      const exact = tr(raw);
+      if (exact !== raw) return exact;
       let v = raw;
       for (const rule of W) v = v.replace(rule[0], rule[1]);
       return v;

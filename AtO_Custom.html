@@ -958,13 +958,27 @@
                                             <div class="input-group flex-nowrap">
                                                 <div class="form-floating">
                                                     <select class="form-select meds-text-bg-darker" meds-select-enums="Aura, Curse" id="select_auracursesetted" meds-on-input="update-display">
-                                                        <option selected="" value="None">None</option>
+                                                        <option selected="" value="">None</option>
                                                     </select>
                                                     <label for="select_auracursesetted" class="fw-6">Aura/Curse</label>
                                                 </div>
                                                 <div class="form-floating">
                                                     <input type="number" class="form-control meds-text-bg-darker" id="amount_auracursenumforoneevent" min="0" max="99" step="1" value="0" meds-on-input="update-display">
                                                     <label for="amount_auracursenumforoneevent" class="fw-6">Amount to Trigger</label>
+                                                </div>
+                                            </div>
+                                            <div class="input-group flex-nowrap">
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="Aura, Curse" id="select_auracursesetted2" meds-on-input="update-display">
+                                                        <option value="">None</option>
+                                                    </select>
+                                                    <label for="select_auracursesetted2">Aura/Curse 2</label>
+                                                </div>
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="Aura, Curse" id="select_auracursesetted3" meds-on-input="update-display">
+                                                        <option value="">None</option>
+                                                    </select>
+                                                    <label for="select_auracursesetted3">Aura/Curse 3</label>
                                                 </div>
                                             </div>
                                         </div>
@@ -1039,10 +1053,16 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        <div class="col col-12 col-md-6 col-lg-4 col-xl-3 meds-xxl-20" id="show_activation_destroy_turns">
+                                            <div class="form-floating">
+                                                <input type="number" class="form-control" id="amount_destroyturns" min="1" max="99" step="1" value="1" meds-on-input="update-display">
+                                                <label for="amount_destroyturns" class="fw-6">How many turns?</label>
+                                            </div>
+                                        </div>
                                         <div class="col col-12 col-md-6 col-lg-4 col-xl-3 meds-xxl-20" id="show_activation_destroy_uses">
                                             <div class="input-group flex-nowrap">
                                                 <div class="form-floating">
-                                                    <input type="number" class="form-control" id="amount_destroyafteruses" min="1" max="99" step="1" value="1" meds-on-input="update-display">
+                                                    <input type="number" class="form-control" id="amount_destroyafteruses" min="0" max="99" step="1" value="1" meds-on-input="update-display">
                                                     <label for="amount_destroyafteruses" class="fw-6">How many uses?</label>
                                                 </div>
                                             </div>
@@ -1084,6 +1104,12 @@
                                                     <input class="form-check-input" type="checkbox" value="" id="check_reducehighestcost" meds-on-input="update-display">
                                                     <label class="form-check-label ms-1" for="check_reducehighestcost">
                                                         Highest Cost<!--(rather than random)-->
+                                                    </label>
+                                                </div>
+                                                <div class="input-group-text meds-text-bg-darker">
+                                                    <input class="form-check-input" type="checkbox" value="" id="check_reducelowestcost" meds-on-input="update-display">
+                                                    <label class="form-check-label ms-1" for="check_reducelowestcost">
+                                                        Lowest Cost
                                                     </label>
                                                 </div>
                                                 <div class="input-group-text meds-text-bg-darker">
@@ -1150,7 +1176,7 @@
                                         <div class="col col-6 col-lg-3 meds-xxl-20" id="show_cardtogaintype">
                                             <div class="input-group flex-nowrap">
                                                 <div class="form-floating">
-                                                    <select class="form-select" meds-select-enums="CardType" id="select_cardtogaintype" meds-on-input="update-display">
+                                                    <select class="form-select" meds-select-enums="CardTypeFull" id="select_cardtogaintype" meds-on-input="update-display">
                                                         <option selected="selected" value="None">Any</option>
                                                     </select>
                                                     <label for="select_cardtogaintype" class="fw-6">Type</label>
@@ -1181,6 +1207,8 @@
                                                     <select class="form-select" id="select_carditem_cardplace" meds-on-input="update-display">
                                                         <option selected="selected" value="Hand">Add to Hand</option>
                                                         <option value="RandomDeck">Add to Deck</option>
+                                                        <option value="TopDeck">Add to top of deck</option>
+                                                        <option value="Discard">Add to discard pile</option>
                                                         <option value="Cast">Cast</option>
                                                     </select>
                                                     <label for="select_carditem_cardplace" class="fw-6">Action</label>
@@ -1250,7 +1278,7 @@
                                             <div class="input-group flex-nowrap">
                                                 <span class="input-group-text">Heal Target</span>
                                                 <div class="form-floating">
-                                                    <input type="number" class="form-control" id="amount_healquantity" min="0" max="99" step="1" value="0" meds-on-input="update-display">
+                                                    <input type="number" class="form-control" id="amount_healquantity" step="1" value="0" meds-on-input="update-display">
                                                     <label for="amount_healquantity" class="fw-6">Flat</label>
                                                 </div>
                                                 <div class="form-floating">
@@ -1412,6 +1440,17 @@
                                             <div class="input-group flex-nowrap">
                                                 <span class="input-group-text">Apply Aura/Curse 3 to...</span>
                                                 <div class="form-floating w-75">
+                                                    <select class="form-select meds-text-bg-darker" meds-select-enums="Aura, Curse" id="select_auracursegainself3" meds-on-input="update-display">
+                                                        <option value="">None</option>
+                                                    </select>
+                                                    <label for="select_auracursegainself3" class="fw-6">Self</label>
+                                                </div>
+                                                <div class="form-floating w-25">
+                                                    <input type="number" class="form-control meds-text-bg-darker" id="amount_auracursegainselfvalue3" min="0" max="99" step="1" value="0" meds-on-input="update-display">
+                                                    <label for="amount_auracursegainselfvalue3" class="fw-6">Amount</label>
+                                                </div>
+                                                <span class="input-group-text">&amp;</span>
+                                                <div class="form-floating w-75">
                                                     <select class="form-select meds-text-bg-darker" meds-select-enums="Aura, Curse" id="select_auracursegain3" meds-on-input="update-display">
                                                         <option selected="selected" value="">None</option>
                                                     </select>
@@ -1500,6 +1539,7 @@
                                                 <div class="form-floating w-10p">
                                                     <select class="form-select" id="select_discard_place" meds-on-input="update-display">
                                                         <option selected="selected" value="Discard">Discard Pile</option>
+                                                        <option value="Vanish">Vanish</option>
                                                         <option value="TopDeck">Top of Deck</option>
                                                     </select>
                                                     <label for="select_discard_place" class="fw-6">Place</label>
@@ -1742,6 +1782,20 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="accordion-item" id="advanced-card-effects">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button fw-6 collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#advanced-body" aria-expanded="false">
+                                    <span>Advanced card effects</span><span id="advanced-count" class="badge bg-primary ms-2"></span>
+                                </button>
+                            </h2>
+                            <div id="advanced-body" class="accordion-collapse collapse">
+                                <div class="accordion-body" data-ato-skip>
+                                    <input class="form-control mb-2" type="search" id="advanced-search" autocomplete="off" />
+                                    <div class="small mb-2" id="advanced-help"></div>
+                                    <div id="effect-groups"></div>
+                                </div>
+                            </div>
+                        </div>
                         <!--Auras & Curses-->
                         <div class="accordion-item show-group-card">
                             <h2 class="accordion-header">
@@ -1894,13 +1948,7 @@
                                         </div>
                                         <div class="col col-12 col-xl-8">
                                             <div class="input-group flex-nowrap">
-                                                <span class="input-group-text w-170px">Dispel from…</span>
-                                                <div class="form-floating">
-                                                    <select class="form-select" meds-select-enums="Aura, Curse" id="select_dispel_self" meds-on-input="update-display">
-                                                        <option selected="selected" value="">None</option>
-                                                    </select>
-                                                    <label for="select_dispel_self" class="fw-6">Self</label>
-                                                </div>
+                                                <span class="input-group-text w-170px">Dispel from Target</span>
                                                 <div class="form-floating">
                                                     <select class="form-select" meds-select-enums="Aura, Curse" id="select_dispel_target" meds-on-input="update-display">
                                                         <option selected="selected" value="">None</option>
@@ -1928,6 +1976,70 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <fieldset id="specific_status" class="border rounded p-3 mb-3">
+                                        <legend class="float-none w-auto px-2 fs-6 fw-6 mb-0">Specific aura or curse</legend>
+                                        <div class="row gx-4 gy-2">
+                                            <div class="col-12 col-xl-5">
+                                                <div class="input-group">
+                                                    <div class="form-floating flex-grow-1">
+                                                        <select class="form-select" meds-select-enums="Aura, Curse" id="select_dispel_self" meds-on-input="update-display">
+                                                            <option selected="selected" value="">None</option>
+                                                        </select>
+                                                        <label for="select_dispel_self">Reduce on self</label>
+                                                    </div>
+                                                    <div class="form-floating mw-90px">
+                                                        <input type="number" class="form-control" id="amount_dispel_self_percent" min="0" max="100" step="1" value="0" meds-on-input="update-display">
+                                                        <label for="amount_dispel_self_percent">− %</label>
+                                                    </div>
+                                                </div>
+                                                <div class="form-text">0 or 100 clears the selected status. Choose None to disable.</div>
+                                                <div class="form-text text-warning" id="spellsword_clear_hint" hidden>Spellsword is always cleared after damage.</div>
+                                            </div>
+                                            <div class="col-12 col-xl-7">
+                                                <div class="input-group">
+                                                    <div class="form-floating">
+                                                        <select class="form-select" meds-select-enums="Aura, Curse" id="select_status_increase">
+                                                            <option selected="selected" value="">None</option>
+                                                        </select>
+                                                        <label for="select_status_increase">Increase</label>
+                                                    </div>
+                                                    <div class="form-floating">
+                                                        <select class="form-select" id="select_status_recipient">
+                                                            <option value="target">Target</option>
+                                                            <option value="self">Self</option>
+                                                        </select>
+                                                        <label for="select_status_recipient">Recipient</label>
+                                                    </div>
+                                                    <div class="form-floating" style="max-width: 110px; min-width: 90px;">
+                                                        <input type="number" class="form-control" id="amount_status_increase" min="0.01" step="any" value="100" required>
+                                                        <label for="amount_status_increase">+ %</label>
+                                                    </div>
+                                                    <button type="button" class="btn btn-outline-primary" id="btn_status_increase">Set increase</button>
+                                                </div>
+                                                <div class="form-text">Uses a status slot and an X formula. +100% doubles the stacks.</div>
+                                                <div id="status_increases" class="d-flex flex-wrap gap-1 mt-1" aria-live="polite"></div>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 d-flex align-items-center gap-2">
+                                            <span class="fw-6">Stack adjustments</span>
+                                            <button type="button" class="btn btn-sm btn-outline-primary" id="btn_add_status_change">Add adjustment</button>
+                                        </div>
+                                        <div id="status_changes" class="row gx-4 gy-2 meds-input-groups"></div>
+                                        <template id="status_change_template">
+                                            <div class="col-12 col-xl-6 status-change">
+                                                <div class="input-group">
+                                                    <select class="form-select status-name" aria-label="Specific aura or curse"></select>
+                                                    <select class="form-select status-direction" aria-label="Adjustment">
+                                                        <option value="-1">Reduce</option>
+                                                        <option value="1">Increase</option>
+                                                    </select>
+                                                    <input type="number" class="form-control status-amount" min="0" max="2147483647" step="1" value="1" aria-label="Stacks">
+                                                    <button type="button" class="btn btn-outline-danger status-remove" aria-label="Remove adjustment">×</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <div class="form-text">Reduction leaves at least one stack on self. Increase applies your stacks plus the amount to the target.</div>
+                                    </fieldset>
                                     <div class="row gx-4 gy-2">
                                         <div class="col col-12 col-md-6 col-xl-4">
                                             <div class="input-group flex-nowrap">
@@ -2083,6 +2195,28 @@
                                         <div class="col col-12 col-md-6 col-lg-4 col-xl-3 show-group-item">
                                             <div class="input-group flex-nowrap">
                                                 <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="Effect" id="select_item_effect_caster" meds-on-input="update-display">
+                                                        <option value="">None</option>
+                                                    </select>
+                                                    <label for="select_item_effect_caster" class="fw-6">Item caster effect</label>
+                                                </div>
+                                                <button class="btn btn-outline-secondary ato-fx-play" type="button" data-fx-preview="select_item_effect_caster" title="Preview effect">Preview effect</button>
+                                            </div>
+                                        </div>
+                                        <div class="col col-12 col-md-6 col-lg-4 col-xl-3 show-group-item">
+                                            <div class="input-group flex-nowrap">
+                                                <div class="form-floating">
+                                                    <select class="form-select" meds-select-enums="Effect" id="select_item_effect_target" meds-on-input="update-display">
+                                                        <option value="">None</option>
+                                                    </select>
+                                                    <label for="select_item_effect_target" class="fw-6">Item target effect</label>
+                                                </div>
+                                                <button class="btn btn-outline-secondary ato-fx-play" type="button" data-fx-preview="select_item_effect_target" title="Preview effect">Preview effect</button>
+                                            </div>
+                                        </div>
+                                        <div class="col col-12 col-md-6 col-lg-4 col-xl-3 show-group-item">
+                                            <div class="input-group flex-nowrap">
+                                                <div class="form-floating">
                                                     <select class="form-select" meds-select-enums="Effect" id="select_effectitemowner" meds-on-input="update-display">
                                                         <option selected="selected" value="">None</option>
                                                     </select>
@@ -2145,7 +2279,7 @@
                             <div id="accordion-x-equals" class="accordion-collapse collapse show" style="border-bottom-style: solid !important;">
                                 <div class="accordion-body">
                                     <div class="">
-                                        Legacy X slots are kept here for compatibility. SpecialValue2 was the second X source in older game versions; vanilla descriptions never printed its "X equals" note, so it is configured separately.
+                                        Choose one source per effect. The preview labels distinct formulas X, Y and Z. Most modifiers are percentages (50 = ×0.5). Total curse charges use a direct multiplier.
                                     </div>
                                     <div class="i mb-2 text-end">New cards should use one X source per effect instead.</div>
                                     <div class="input-group mb-2 mw-750">
@@ -2162,7 +2296,7 @@
                                             <label for="select_sv1_aura" class="fw-6">Aura/Curse</label>
                                         </div>
                                         <div class="form-floating">
-                                            <input type="number" class="form-control" id="amount_sv1_modifier" min="0" max="5000" step="10" value="0" meds-on-input="update-display">
+                                            <input type="number" class="form-control" id="amount_sv1_modifier" max="5000" step="any" value="0" meds-on-input="update-display">
                                             <label for="amount_sv1_modifier" class="fw-6">Modifier</label>
                                         </div>
                                     </div>
@@ -2248,7 +2382,7 @@
                                             <label for="select_sv2_aura" class="fw-6">Aura/Curse</label>
                                         </div>
                                         <div class="form-floating">
-                                            <input type="number" class="form-control" id="amount_sv2_modifier" min="0" max="5000" step="10" value="0" meds-on-input="update-display">
+                                            <input type="number" class="form-control" id="amount_sv2_modifier" max="5000" step="any" value="0" meds-on-input="update-display">
                                             <label for="amount_sv2_modifier" class="fw-6">Modifier</label>
                                         </div>
                                     </div>
@@ -2334,7 +2468,7 @@
                                             <label for="select_sv3_aura" class="fw-6">Aura/Curse</label>
                                         </div>
                                         <div class="form-floating">
-                                            <input type="number" class="form-control" id="amount_sv3_modifier" min="0" max="5000" step="10" value="0" meds-on-input="update-display">
+                                            <input type="number" class="form-control" id="amount_sv3_modifier" max="5000" step="any" value="0" meds-on-input="update-display">
                                             <label for="amount_sv3_modifier" class="fw-6">Modifier</label>
                                         </div>
                                     </div>
@@ -2577,22 +2711,6 @@
                                                 <div class="form-floating">
                                                     <input type="number" class="form-control" id="amount_card_number" min="0" max="999999" step="1" value="0" meds-on-input="update-display">
                                                     <label for="amount_card_number" class="fw-6">Card Number</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col">
-                                            <div class="input-group flex-nowrap">
-                                                <div class="form-floating">
-                                                    <input type="text" class="form-control" id="text_description" meds-on-input="update-display">
-                                                    <label for="text_description" class="fw-6">Description</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col">
-                                            <div class="input-group flex-nowrap">
-                                                <div class="form-floating">
-                                                    <input type="text" class="form-control" id="text_description_id" meds-on-input="update-display">
-                                                    <label for="text_description_id" class="fw-6">Description ID</label>
                                                 </div>
                                             </div>
                                         </div>
@@ -2889,6 +3007,9 @@
     <script src="i18n-content.js"></script>
     <script src="i18n-names-extra.js"></script>
     <script src="i18n-cards-de.js"></script>
+    <script src="vanilla-assets.js"></script>
+    <script src="game-data.js"></script>
+    <script src="card-effects.js"></script>
     <script src="i18n-de.js"></script>
     <script src="i18n.js"></script>
     <script src="sound-preview.js"></script>
