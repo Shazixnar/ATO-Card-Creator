@@ -9417,6 +9417,9 @@ var customCards = {};
 var cardsAdded = [];
 var uploadingCards = {};
 var uploadingSprites = {};
+const previewSpriteURLs = new Map();
+let previewRequest = 0;
+const bundledSpriteURLs = {};
 var customSprites = {}; // { spriteName: blob object }
 var customSpriteObjURLs = {}; // { spriteName: blob url } used because we don't want duplicates (I have no idea how much of an impact it has on users :))
 // var customSpriteJSON = {}; // { spriteName: blob as string } used to save to localStorage (though I should be using indexedDB, and will shift there post-June)
@@ -9588,7 +9591,7 @@ $(document).ready(function () {
         key = String(key || "").trim().toLowerCase();
         if (!key) { spriteHide(); return; };
         if (spritePicker.find('option[value="' + key.replace(/"/g, '\\"') + '"]').length === 0) {
-            $('<option/>', { value: key, text: spriteDisplayName(key) }).appendTo(spritePicker);
+            $('<option/>', { value: key, text: spriteDisplayName(key), 'data-set-sprite': '' }).appendTo(spritePicker);
         };
         spritePicker.val(key);
         spriteSearch.val(spriteShortLabel(key));
@@ -10116,6 +10119,8 @@ $(document).ready(function () {
         $("#btn_download_all").on('click', async function () {
             atoExportLog.reset();
             var zip = new JSZip();
+            const filename = cardSets.exportName();
+            const setSprites = customSprites;
             var allIDs = Object.keys(customCards).filter(id => id.trim());
             const spriteNames = new Set();
             atoExportLog.info("开始导出全部卡牌，共 " + allIDs.length + " 张");
@@ -10126,13 +10131,13 @@ $(document).ready(function () {
             const names = Array.from(spriteNames);
             let sprites = 0;
             for (let start = 0; start < names.length; start += 8) {
-                const added = await Promise.all(names.slice(start, start + 8).map(name => addSpriteToZip(zip, name)));
+                const added = await Promise.all(names.slice(start, start + 8).map(name => addSpriteToZip(zip, name, setSprites)));
                 sprites += added.filter(Boolean).length;
             }
             atoExportLog.info("全部卡牌已加入 ZIP，开始生成文件");
             zip.generateAsync({ type: "blob", onUpdate: function (meta) { atoExportLog.progress("全部卡牌 ZIP 生成", meta.percent); } }).then(function (content) {
-                saveAs(content, "customCards.zip");
-                atoExportLog.info("导出完成：customCards.zip（" + content.size + " 字节，卡牌 " + allIDs.length + " 张，卡图 " + sprites + " 张）");
+                saveAs(content, filename);
+                atoExportLog.info("导出完成：" + filename + "（" + content.size + " 字节，卡牌 " + allIDs.length + " 张，卡图 " + sprites + " 张）");
             }).catch(function (err) {
                 atoExportLog.error("导出失败：" + err);
             });
@@ -10159,7 +10164,9 @@ $(document).ready(function () {
         $("#select_new_card_custom").html(newHTML);
         getNewCardObjects();
     });
+    $('#modal_new_card').on('hidden.bs.modal', resetUploadPreview);
     $("#modal_sprite_library").on('hidden.bs.modal', function () {
+        $('#sprite_upload_error').prop('hidden', true);
         $("#btn_upload_sprite").prop("disabled", true);
         $("#file_upload_sprite").val("");
     });
@@ -10170,34 +10177,24 @@ $(document).ready(function () {
             $("#btn_upload_sprite").prop("disabled", true);
         };
     });
-    $("#btn_upload_sprite").on('click', async function () {
-        for (var a = 0; a < $("#file_upload_sprite")[0].files.length; a++) {
-            if (!$("#file_upload_sprite")[0].files[a].type === "image/png") {
-                continue;
-            };
-            var spriteName = $("#file_upload_sprite")[0].files[a].name.toLowerCase().replace(".png", "");
-            const imgDataURI = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = async () => {
-                    resolve(reader.result);
-                };
-                reader.onerror = async (err) => {
-                    console.log("Error reading file: " + file.name);
-                    reject(err);
-                };
-                reader.readAsDataURL($("#file_upload_sprite")[0].files[a]);
-            });
-            if (customSprites.hasOwnProperty(spriteName)) {
-                // #TODO: "sprite with this name already exists. do you want to overwrite?"
-                if ($('[custom-sprite-id="' + spriteName + '"]').length > 0) {
-                    $('[custom-sprite-id="' + spriteName + '"]').parent("div.col").remove();
-                };
-            };
-            var res = await resizeAndBlob(imgDataURI, 256, 256);
-            await addCustomSprite(spriteName, res);
-        };
-        $("#file_upload_sprite").val("");
-    });
+    $('#btn_upload_sprite').on('click', () => cardSets.importFiles(async () => {
+        const files = $('#file_upload_sprite')[0];
+        $('#sprite_upload_error').prop('hidden', true);
+        const images = new Map();
+        try {
+            for (const file of Array.from(files.files)) {
+                if (!/\.png$/i.test(file.name)) continue;
+                images.set(file.name.slice(0, -4), await resizeAndBlob(file));
+            }
+        } catch {
+            $('#sprite_upload_error').prop('hidden', false);
+            return;
+        }
+        for (const [name, blob] of images) addCustomSprite(name, blob);
+        files.value = '';
+        $('#btn_upload_sprite').prop('disabled', true);
+        await renderSelectedCard(cardObj);
+    }));
     $("#text_id").on('input', function () {
         $(this).val($(this).val().toLowerCase().replaceAll(" ", ""));
     });
@@ -10239,16 +10236,10 @@ $(document).ready(function () {
     $('#menu_card_list').on('click', '[hover-card-id]', function () {
         const id = this.getAttribute('hover-card-id').trim();
         if (!Object.hasOwn(customCards, id)) return;
-        cardObj = customCards[id];
-        cardObject2Fields(cardObj);
-        syncEditorLayout();
-        syncEffectControls();
-        syncLockButtons();
-        $('#text_json').val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
-        localStorage.setItem('currentCardID', id);
+        selectEditorCard(customCards[id]);
+        cardSets.save();
         $('#menu_card_list .active').removeClass('active');
         $(this).addClass('active');
-        renderSelectedCard(cardObj);
     });
     $('[meds-on-input="update-new-card"]').on('input', function () { getNewCardObjects(); });
     $('#check_reducehighestcost').on('change', function () {
@@ -10327,18 +10318,16 @@ $(document).ready(function () {
                         <button id="btn_delete_all_yes" class="btn btn-danger w-50" type="button">Yes</button>
                         <button id="btn_delete_all_no" class="btn btn-primary w-50" type="button">No</button>
                 </div>`,
-        title: `Are you sure?`,
+        title: 'Clear all cards and images in this set?',
         sanitize: false,
         trigger: 'click',
         placement: 'bottom'
     });
     $("#btn_delete_all").on('inserted.bs.popover', function () {
         $("#btn_delete_all_yes").on('click', function () {
-            localStorage.clear();
-            db.open().then(() => {
-                return db.delete();
-            })
-            location.reload();
+            $("#btn_delete_all").popover("hide");
+            bootstrap.Modal.getInstance('#modal_settings')?.hide();
+            cardSets.clear();
         });
         $("#btn_delete_all_no").on('click', function () {
             $("#btn_delete_all").popover("hide");
@@ -10348,13 +10337,13 @@ $(document).ready(function () {
         // 不要用按钮文字判断模式：中文界面下 i18n 会把 "Create" 译为"创建"，
         // 旧代码 html() == "Create" 永远为假，导致原版模板一直走 "show" 分支而无法创建。
         var mode = $(this).attr("data-create-mode") || "create";
-        newCardCreate(mode);
+        cardSets.importFiles(() => newCardCreate(mode));
     });
     $("#btn_new_card_overwrite").on('click', function () {
-        newCardCreate("overwrite");
+        cardSets.importFiles(() => newCardCreate("overwrite"));
     });
     $("#btn_new_card_copy").on('click', function () {
-        newCardCreate("copy");
+        cardSets.importFiles(() => newCardCreate("copy"));
     });
 
     $("#btn_create_upgrades").popover({
@@ -10624,7 +10613,7 @@ $(document).ready(function () {
             $(this).children("i").addClass("bi-unlock-fill");
             medsLocks[cardObj.BaseCard].push($(this).attr("meds-lock"));
         };
-        localStorage.setItem("medsLocks", JSON.stringify(medsLocks));
+        cardSets.save();
     });
     
     $("#check_show_advanced").on('change', function () {
@@ -10947,7 +10936,7 @@ function cardObject2Fields(card) {
     $("#select_cardtogaintype").val(itemObj.CardToGainType);
     cardToGainList = [];
     if (itemObj.CardToGainList.length > 0) {
-        cardToGainList = itemObj.CardToGainList;
+        cardToGainList = itemObj.CardToGainList.slice();
         $("#select_cardtogainwhat").val("list");
     } else if (itemObj.CardToGain.length > 0) {
         cardToGainList[0] = itemObj.CardToGain;
@@ -11185,10 +11174,7 @@ function cardObject2Fields(card) {
     $("#select_sound_pre_action_female").val(card.SoundPreActionFemale);
     $("#text_sprite").val(card.Sprite);
     // 同步卡图下拉：若当前卡图不在列表（自定义/上传），临时补一个选项以正确显示。
-    if (card.Sprite && !Array.from(document.getElementById("select_sprite_picker").options).some(option => option.value === card.Sprite.toLowerCase())) {
-        var pickedName = (typeof spriteDisplayName === "function") ? spriteDisplayName(card.Sprite.toLowerCase()) : card.Sprite;
-        $('<option/>', { value: card.Sprite.toLowerCase(), text: pickedName }).appendTo($("#select_sprite_picker"));
-    }
+    if (card.Sprite) ensureSetSpriteOption(card.Sprite.toLowerCase());
     $("#select_sprite_picker").val(card.Sprite ? card.Sprite.toLowerCase() : "");
     if (typeof window.atoSpritePickerSync === "function") window.atoSpritePickerSync();
     $("#steal_auras").val(card.StealAuras);
@@ -11295,9 +11281,9 @@ function cardObject2Fields(card) {
     if (card.AddCardId !== "") {
         $("#select_discover_what").val("list");
         addCardList[0] = card.AddCardId;
-    } else if (card.AddCardList.length > 1) {
+    } else if (card.AddCardList.length > 0) {
         $("#select_discover_what").val("list");
-        addCardList = card.AddCardList;
+        addCardList = card.AddCardList.slice();
     } else {
         addCardTypes[0] = card.AddCardType;
         for (var a = 0; a < card.AddCardTypeAux.length; a++) {
@@ -11354,7 +11340,9 @@ function cardObject2Fields(card) {
     $("#check_only_in_weekly").prop('checked', card.OnlyInWeekly);
     $("#text_sku").val(card.Sku);
     syncCardTypeSummary();
-    advancedEffects.load(card, itemObj);
+    // Preserve only metadata that does not come from the effects being edited.
+    const extra = extraRelatedCards(card, generatedCardIds(card));
+    advancedEffects.load({...card, RelatedCards: extra, KeyNotes: extraKeyNotes(card)}, itemObj);
 };
 
 function syncDrawDiscoverFields() {
@@ -11999,11 +11987,20 @@ async function updateDisplay() {
 
     $("#text_json").val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
 
-    localStorage.setItem("customCards", JSON.stringify(customCards));
-    localStorage.setItem("currentCardID", cardObj.ID);
+    cardSets.save();
     updateCardList();
     await renderSelectedCard(cardObj);
 };
+
+function selectEditorCard(card) {
+    cardObj = card;
+    cardObject2Fields(cardObj);
+    syncEditorLayout();
+    syncEffectControls();
+    syncLockButtons();
+    $('#text_json').val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
+    return renderSelectedCard(cardObj);
+}
 
 async function renderSelectedCard(card) {
     const svg = await generateCardSVG(card);
@@ -12012,7 +12009,7 @@ async function renderSelectedCard(card) {
     boxfitCard("#svg_card_side");
 }
 
-async function generateCardSVG(card) {
+async function generateCardSVG(card, previewUpload = false) {
     if (card == null) { return ""; }
     var cardHTML = `<svg viewBox="0 0 681 1024" style="overflow: hidden;">
                         <g>
@@ -12060,10 +12057,11 @@ async function generateCardSVG(card) {
     cardHTML += `.png"></image>`
     const alternate = !card.Sprite && Object.hasOwn(vanillaAssets.preview, card.ID) ? vanillaAssets.preview[card.ID] : "";
     const spriteKey = String(card.Sprite || alternate).toLowerCase();
-    if (Object.hasOwn(uploadingSprites, spriteKey) && !Object.hasOwn(customSpriteObjURLs, spriteKey)) {
-        customSpriteObjURLs[spriteKey] = URL.createObjectURL(uploadingSprites[spriteKey]);
+    let spriteUrl = !alternate && Object.hasOwn(customSpriteObjURLs, spriteKey) ? customSpriteObjURLs[spriteKey] : vanillaSpriteUrl(spriteKey);
+    if (previewUpload && !alternate && Object.hasOwn(uploadingSprites, spriteKey)) {
+        if (!previewSpriteURLs.has(spriteKey)) previewSpriteURLs.set(spriteKey, URL.createObjectURL(uploadingSprites[spriteKey]));
+        spriteUrl = previewSpriteURLs.get(spriteKey);
     }
-    const spriteUrl = !alternate && Object.hasOwn(customSpriteObjURLs, spriteKey) ? customSpriteObjURLs[spriteKey] : vanillaSpriteUrl(spriteKey);
     if (spriteUrl) {
         cardHTML += `<image width="472" height="472" x="105" y="47" xlink:href="${spriteUrl}"></image>`;
     }
@@ -13041,12 +13039,95 @@ function inlineIconHTML(iconName) {
     return `<img src="AtO_images/icon_${key}.${key === 'charm' ? 'svg' : 'png'}" class="img-fluid" style="max-height: 3rem; position: relative; bottom: 7px;" alt="${label}" title="${label}"/>`;
 };
 
+function cardItems(card) {
+    const items = [];
+    for (let value of [card.Item, card.ItemEnchantment]) {
+        if (!value) continue;
+        if (typeof value === "string") {
+            try { value = JSON.parse(value); } catch { continue; }
+        }
+        if (value && typeof value === "object" && !Array.isArray(value)) items.push(value);
+    }
+    return items;
+}
+
+function uniqueCardIds(values) {
+    return [...new Set(values.filter(id => typeof id === "string" && id.trim()).map(id => id.trim().toLowerCase()))];
+}
+
+function generatedCardIds(card) {
+    const ids = [];
+    for (const item of cardItems(card)) {
+        if (Number(item.CardNum) > 0) {
+            if (Array.isArray(item.CardToGainList) && item.CardToGainList.length) ids.push(...item.CardToGainList);
+            else ids.push(item.CardToGain);
+        }
+    }
+    if (Number(card.AddCard) > 0) {
+        if (card.AddCardId) ids.push(card.AddCardId);
+        else if (Array.isArray(card.AddCardList)) ids.push(...card.AddCardList);
+    }
+    return uniqueCardIds(ids);
+}
+
+function extraRelatedCards(card, generated) {
+    const legacy = uniqueCardIds([card.RelatedCard, card.RelatedCard2, card.RelatedCard3]);
+    const links = Array.isArray(card.RelatedCards) && card.RelatedCards.length ? uniqueCardIds(card.RelatedCards) : legacy;
+    // Older exports updated the three legacy slots but kept the template array.
+    if (legacy.length && legacy.every((id, i) => id === generated[i]) && legacy.some((id, i) => id !== links[i])) return [];
+    return links.filter(id => !generated.includes(id));
+}
+
+function syncRelatedCards(card) {
+    const generated = generatedCardIds(card);
+    setRelatedCards(card, generated.concat(extraRelatedCards(card, generated)));
+}
+
+function setRelatedCards(card, links) {
+    if (links.length || card.RelatedCards) card.RelatedCards = links;
+    [card.RelatedCard = "", card.RelatedCard2 = "", card.RelatedCard3 = ""] = links;
+}
+
+function extraKeyNotes(card, source = card) {
+    const notes = Array.isArray(card.KeyNotes) ? card.KeyNotes : String(card.KeyNotes || "").split(",");
+    if (!notes.some(Boolean)) return [];
+    const automatic = new Set(normalizedKeyNotes({...source, KeyNotes: []}));
+    return notes.filter(note => typeof note === "string" && !automatic.has(note.trim().toLowerCase()));
+}
+
+// Old exports may still have template metadata after an effect was removed.
+// Compare only unmatched entries, retaining unrelated notes and scripted links.
+async function refreshTemplateMetadata(cards) {
+    await Promise.all(Object.values(cards).map(async card => {
+        if (!card?.ID || card.Id) return;
+        if (!Object.values(vanillaCardList).some(group => Object.hasOwn(group, card.ID))) return;
+        const extras = extraKeyNotes(card);
+        const generated = generatedCardIds(card);
+        const links = extraRelatedCards(card, generated);
+        if (!extras.length && !links.length) return;
+        try {
+            await addVanillaCard(card.ID);
+        } catch {
+            return; // Keep user metadata if the template is unavailable offline.
+        }
+        const template = vanillaCards[card.ID];
+        if (!template) return;
+        const manual = extraKeyNotes({KeyNotes: extras}, template);
+        if (manual.length !== extras.length) card.KeyNotes = normalizedKeyNotes({...card, KeyNotes: manual});
+        const original = generatedCardIds(template);
+        if (links.some(id => original.includes(id))) {
+            setRelatedCards(card, generated.concat(links.filter(id => !original.includes(id))));
+        }
+    }));
+}
+
 function cardExportSnapshot(card) {
     if (!card || typeof card !== "object") return card;
     const snapshot = {...advancedEffects.reconcile(card)};
     if (card.CardClass === "Item" && card.CardType === "Pet" && hasNativePetImmortality(card.ID ?? card.Id)) {
         snapshot.PetImmortal = true;
     }
+    syncRelatedCards(snapshot);
     snapshot.KeyNotes = normalizedKeyNotes(snapshot);
     return snapshot;
 }
@@ -13197,19 +13278,7 @@ function normalizedKeyNotes(card) {
     for (const entry of card.AuraCurseStealDatas || []) addStatus(entry.AuraCurse);
     if (card.NextCardEffects?.NextAttackCurse) addStatus(card.NextCardEffects.NextAttackCurse);
 
-    const itemObjects = [];
-    ["Item", "ItemEnchantment"].forEach(key => {
-        const value = card[key];
-        if (!value) return;
-        if (typeof value === "object") {
-            itemObjects.push(value);
-        } else if (typeof value === "string") {
-            try {
-                const parsed = JSON.parse(value);
-                if (parsed && typeof parsed === "object") itemObjects.push(parsed);
-            } catch (error) {}
-        };
-    });
+    const itemObjects = cardItems(card);
     itemObjects.forEach(item => {
         item = normalizeItemObj(item);
         collectConditions(item);
@@ -13548,9 +13617,6 @@ function generateCardObj() {
     newCard.AddCardType = "None";
     newCard.AddCardTypeAux = [];
     newCard.AddCardVanish = false
-    newCard.RelatedCard = "";
-    newCard.RelatedCard2 = "";
-    newCard.RelatedCard3 = "";
     if (newCard.AddCard > 0) {
         newCard.AddCardChoose = parseIntNoNaN($("#amount_add_cards_choose").val());
         if ($("#select_discover_cost").val() === "nochange") {
@@ -13577,13 +13643,9 @@ function generateCardObj() {
         } else {
             // by card id (e.g. enchant weapons)
             if (addCardList.length > 1) {
-                newCard.AddCardList = addCardList;
-                newCard.RelatedCard = addCardList[0];
-                newCard.RelatedCard2 = addCardList[1];
-                if (addCardList.length > 2) { newCard.RelatedCard3 = addCardList[2]; };
+                newCard.AddCardList = addCardList.slice();
             } else if (addCardList.length == 1) {
                 newCard.AddCardId = addCardList[0];
-                newCard.RelatedCard = addCardList[0];
             };
         };
         newCard.AddCardFrom = $("#select_discover_where_from").val();
@@ -13698,21 +13760,10 @@ function generateCardObj() {
     } else if ($("#select_cardtogainwhat").val() === "list") {
         newItem.CardPlace = $("#select_carditem_cardplace").val();
 
-        if (addCardList.length > 1) {
-            newCard.AddCardList = addCardList;
-        } else if (addCardList.length == 1) {
-            newCard.AddCardId = addCardList[0];
-            newCard.RelatedCard = addCardList[0];
-        };
-
         if (cardToGainList.length > 1) {
             newItem.CardToGainList = cardToGainList;
-            newCard.RelatedCard = cardToGainList[0];
-            newCard.RelatedCard2 = cardToGainList[1];
-            if (cardToGainList.length > 2) { newCard.RelatedCard3 = cardToGainList[2]; };
         } else if (cardToGainList.length > 0) {
             newItem.CardToGain = cardToGainList[0];
-            newCard.RelatedCard = cardToGainList[0];
         };
     } else {
         newItem.CardPlace = $("#select_carditem_cardplace").val();
@@ -13991,7 +14042,7 @@ function generateCardObj() {
         
     };
 
-    // console.log("ID4: " + newCard.ID);
+    syncRelatedCards(newCard);
     return newCard;
 };
 
@@ -14139,234 +14190,110 @@ function getMenuCardHTML(card, groupCards) {
     return newMenuCardHTML;
 };
 
-async function getNewCardObjects() {
+function resetUploadPreview() {
+    previewRequest++;
     uploadingCards = {};
     uploadingSprites = {};
-    var first = true;
-    var newCardObj = defaultCard;
-    $("#btn_new_card_create").html("Create").attr("data-create-mode", "create");
-    $("#label_new_card_json_invalid").addClass("visually-hidden");
-    const promises = [];
-    const promisedSprites = [];
-    var promisedSpriteNames = [];
-    var incomingPromiseCardType = "card";
-    var otherDone = false;
-    /*// wait for all new cards to be added to the array
-    await new Promise((resolve, reject) => {
+    for (const url of previewSpriteURLs.values()) URL.revokeObjectURL(url);
+    previewSpriteURLs.clear();
+    $('#svg_card_new [hover-card-id]').popover('dispose');
+    $('#svg_card_new').empty();
+    $('#btn_new_card_create, #btn_new_card_overwrite, #btn_new_card_copy').prop('disabled', true);
+    $('#label_new_card_json_invalid, #label_new_card_already_exists, #btn_new_card_overwrite, #btn_new_card_copy').addClass('visually-hidden');
+    $('#card_upload_error').prop('hidden', true);
+}
 
-    })*/
-    if ($("#radio_new_card_vanilla").prop("checked")) {
-        await addVanillaCard($("#select_new_card_vanilla").val());
-        if (vanillaCards.hasOwnProperty($("#select_new_card_vanilla").val())) {
-            // card has already been downloaded
-            newCardObj = vanillaCards[$("#select_new_card_vanilla").val()];
-            if (newCardObj.UpgradesTo1.length > 0) {
-                await addVanillaCard(newCardObj.UpgradesTo1);
-            };
-            if (newCardObj.UpgradesTo2.length > 0) {
-                await addVanillaCard(newCardObj.UpgradesTo2);
-            };
-            if (newCardObj.UpgradesToRare.length > 0) {
-                await addVanillaCard(newCardObj.UpgradesToRare);
-            };
-            promises.push(newCardObj);
-            if (newCardObj.UpgradesTo1.length > 0 && vanillaCards.hasOwnProperty(newCardObj.UpgradesTo1)) {
-                promises.push(vanillaCards[newCardObj.UpgradesTo1]);
-            };
-            if (newCardObj.UpgradesTo2.length > 0 && vanillaCards.hasOwnProperty(newCardObj.UpgradesTo2)) {
-                promises.push(vanillaCards[newCardObj.UpgradesTo2]);
-            };
-            if (newCardObj.UpgradesToRare.length > 0 && vanillaCards.hasOwnProperty(newCardObj.UpgradesToRare)) {
-                promises.push(vanillaCards[newCardObj.UpgradesToRare]);
-            };
-        };
-    } else if ($("#radio_new_card_custom").prop("checked") && customCards.hasOwnProperty($("#select_new_card_custom").val())) {
-        newCardObj = customCards[$("#select_new_card_custom").val()];
-        promises.push(newCardObj);
-        if (newCardObj.UpgradesTo1.length > 0 && customCards.hasOwnProperty(newCardObj.UpgradesTo1)) {
-            promises.push(customCards[newCardObj.UpgradesTo1]);
-        };
-        if (newCardObj.UpgradesTo2.length > 0 && customCards.hasOwnProperty(newCardObj.UpgradesTo2)) {
-            promises.push(customCards[newCardObj.UpgradesTo2]);
-        };
-        if (newCardObj.UpgradesToRare.length > 0 && customCards.hasOwnProperty(newCardObj.UpgradesToRare)) {
-            promises.push(customCards[newCardObj.UpgradesToRare]);
-        };
-    } else if ($("#radio_new_card_upload").prop("checked")) {
-        incomingPromiseCardType = "text";
-        for (var a = 0; a < $("#file_new_card_upload")[0].files.length; a++) {
-            if ($("#file_new_card_upload")[0].files[a].type == "application/zip" || $("#file_new_card_upload")[0].files[a].type == "application/zip-compressed" || $("#file_new_card_upload")[0].files[a].type == "application/x-zip-compressed" || $("#file_new_card_upload")[0].files[a].type == "application/x-zip") {
-                await JSZip.loadAsync($("#file_new_card_upload")[0].files[a]).then(function (incomingZip) {
-                    incomingZip.forEach(async function (relativePath, file) {
-                        if (file.name.length > 4 && file.name.slice(-5).toLowerCase() == ".json") {
-                            try {
-                                promises.push(file.async("text"));
-                            } catch (err) {
-                                console.log("Error parsing JSON in zip file: " + relativePath);
-                            };
-                        } else if (file.name.length > 3 && file.name.slice(-4).toLowerCase() == ".png") {
-                            try {
-                                var spriteName = file.name.toLowerCase().replace(".png", "")
-                                if (spriteName.lastIndexOf("/") > 0) {
-                                    spriteName = spriteName.slice(spriteName.lastIndexOf("/") + 1);
-                                };
-                                promisedSpriteNames.push(spriteName);
-                                promisedSprites.push(file.async("base64"));
-                            } catch (err) {
-                                console.log("Error parsing PNG in zip file: " + relativePath);
-                            };
-                        };
-                    });
-                }, function (err) {
-                    console.log("Error reading zip: " + $("#file_new_card_upload")[0].files[a].name);
-                });
-            } else if ($("#file_new_card_upload")[0].files[a].type == "application/json" || $("#file_new_card_upload")[0].files[a].type == "text/plain") {
-                const fileText = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onloadend = async () => {
-                        resolve(reader.result);
-                    };
-                    reader.onerror = async (err) => {
-                        console.log("Error reading file: " + $("#file_new_card_upload")[0].files[a].name);
-                        reject(err);
-                    };
-                    reader.readAsText($("#file_new_card_upload")[0].files[a]);
-                });
-                try {
-                    promises.push(fileText);
-                } catch (err) {
-                    console.log("Error parsing JSON in file: " + $("#file_new_card_upload")[0].files[a].name);
-                };
-            } else if ($("#file_new_card_upload")[0].files[a].type == "image/png") {
-                //#TODO: png (though why would they put it here)
+async function readCardFiles(files, request) {
+    const cards = [];
+    const sprites = new Map();
+    for (const file of files) {
+        if (request !== previewRequest) return;
+        if (/\.zip$/i.test(file.name) || file.type.includes('zip')) {
+            const zip = await JSZip.loadAsync(file);
+            for (const entry of Object.values(zip.files)) {
+                if (request !== previewRequest) return;
+                if (entry.dir) continue;
+                if (/\.json$/i.test(entry.name)) {
+                    cards.push(cardCaseClean(JSON.parse(await entry.async('text'))));
+                } else if (/\.png$/i.test(entry.name)) {
+                    const name = entry.name.split(/[\\/]/).pop().slice(0, -4).toLowerCase();
+                    sprites.set(name, await resizeAndBlob(await entry.async('blob')));
+                }
+            }
+        } else if (/\.json$/i.test(file.name) || ['application/json', 'text/plain'].includes(file.type)) {
+            cards.push(cardCaseClean(JSON.parse(await file.text())));
+        }
+    }
+    if (!cards.length) throw new Error('No card data');
+    return {cards, sprites: Object.fromEntries(sprites)};
+}
 
-            } else {
-                console.log("Unknown type of file: " + $("#file_new_card_upload")[0].files[a].name);
-                continue;
-            };
-        };
-    } else if ($("#radio_new_card_json").prop("checked")) {
-        try {
-            promises.push(cardCaseClean(JSON.parse($("#text_new_card_json").val())));
-        } catch {
-            $("#label_new_card_json_invalid.visually-hidden").removeClass("visually-hidden");
-        };
-    } else {
-        promises.push(defaultCard);
-    };
-    Promise.all(promisedSprites).then(async (newSprites) => {
-        uploadingSprites = {};
-        if (newSprites.length < 1)
-            return;
-        for (var a = 0; a < newSprites.length; a++) {
-            uploadingSprites[promisedSpriteNames[a]] = await resizeAndBlob("data:image/png;base64," + newSprites[a], 256, 256);
-        };
-        if (otherDone) {
-            generateCardSVG(newCardObj).then((newCardSVG) => {
-                var newCardHTML = `<div>` + newCardSVG + `</div><div class="d-flex mt-1 mx-auto">`;
-                var more = Object.keys(uploadingCards).length - 1;
-                if (newCardObj.UpgradesTo1.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesTo1) || vanillaCards.hasOwnProperty(newCardObj.UpgradesTo1) || uploadingCards.hasOwnProperty(newCardObj.UpgradesTo1))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_a" src="AtO_images/icon_upgrade_a.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesTo1 + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade A"/>`;
-                    more = more - 1;
-                };
-                if (newCardObj.UpgradesTo2.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesTo2) || vanillaCards.hasOwnProperty(newCardObj.UpgradesTo2) || uploadingCards.hasOwnProperty(newCardObj.UpgradesTo2))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_b" src="AtO_images/icon_upgrade_b.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesTo2 + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade B"/>`;
-                    more = more - 1;
-                };
-                if (newCardObj.UpgradesToRare.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesToRare) || vanillaCards.hasOwnProperty(newCardObj.UpgradesToRare) || uploadingCards.hasOwnProperty(newCardObj.UpgradesToRare))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_rare" src="AtO_images/icon_upgrade_rare.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesToRare + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade Rare"/>`;
-                    more = more - 1;
-                };
-                newCardHTML += `</div>`;
-                if (more > 0) {
-                    newCardHTML += `<div class="mx-auto w-100 text-center">... and ` + more + ` more!</div>`;
-                    // #TODO: it would be nice to instead have these listed out (rhs of card?) and hoverable.
-                };
-                $("#svg_card_new [hover-card-id]").popover("dispose");
-                $("#svg_card_new").html(newCardHTML);
-                boxfitCard("#svg_card_new");
-                if ($("#svg_card_new [hover-card-id]").length > 0) {
-                    setupHoverCards("#svg_card_new");
-                };
-            });
-        } else {
-            otherDone = true;
-        };
-    });
-    Promise.all(promises).then((newCards) => {
-        uploadingCards = {};
-        if (newCards.length < 1)
-            return;
-        var first = true;
-        for (var a = 0; a < newCards.length; a++) {
-            if (incomingPromiseCardType === "text") {
-                newCards[a] = cardCaseClean(JSON.parse(newCards[a]));
-            };
-            if (newCards[a].hasOwnProperty("ID")) {
-                uploadingCards[newCards[a].ID] = Object.assign({}, newCards[a]);
-                if (first) {
-                    newCardObj = newCards[a];
-                    first = false;
-                };
-            };
-        };
-        // 空 ID 是站点首次启动时塞进来的占位空卡，不算“已存在”，否则打开
-        // 新建弹窗就顶着红字 “Already exists!”。
-        if (newCardObj.ID !== "" && customCards.hasOwnProperty(newCardObj.ID)) {
-            // card already exists!
-            newCardObj = customCards[newCardObj.ID];
-            $("#btn_new_card_create").html(`Show in Editor`).attr("data-create-mode", "show");
-            if ($("#radio_new_card_custom").prop("checked")) {
-                $("#btn_new_card_overwrite").addClass("visually-hidden");
-            } else {
-                $("#btn_new_card_overwrite.visually-hidden").removeClass("visually-hidden");
-            };
-            if ($("#radio_new_card_default").prop("checked")) {
-                $("#btn_new_card_copy").html(`Add New Blank`);
-            } else {
-                $("#btn_new_card_copy").html(`Make Copy`);
-            };
-            $("#btn_new_card_copy.visually-hidden").removeClass("visually-hidden");
-            $("#label_new_card_already_exists.visually-hidden").removeClass("visually-hidden");
-        } else {
-            $("#btn_new_card_create").html(`Create`).attr("data-create-mode", "create");
-            $("#btn_new_card_overwrite").addClass("visually-hidden");
-            $("#btn_new_card_copy").addClass("visually-hidden");
-            $("#label_new_card_already_exists").addClass("visually-hidden");
-        };
-        if (otherDone || promisedSprites.length < 1) {
-            generateCardSVG(newCardObj).then((newCardSVG) => {
-                var newCardHTML = `<div>` + newCardSVG + `</div><div class="d-flex mt-1 mx-auto">`;
-                var more = Object.keys(uploadingCards).length - 1;
-                if (newCardObj.UpgradesTo1.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesTo1) || vanillaCards.hasOwnProperty(newCardObj.UpgradesTo1) || uploadingCards.hasOwnProperty(newCardObj.UpgradesTo1))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_a" src="AtO_images/icon_upgrade_a.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesTo1 + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade A"/>`;
-                    more = more - 1;
-                };
-                if (newCardObj.UpgradesTo2.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesTo2) || vanillaCards.hasOwnProperty(newCardObj.UpgradesTo2) || uploadingCards.hasOwnProperty(newCardObj.UpgradesTo2))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_b" src="AtO_images/icon_upgrade_b.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesTo2 + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade B"/>`;
-                    more = more - 1;
-                };
-                if (newCardObj.UpgradesToRare.length > 0 && (customCards.hasOwnProperty(newCardObj.UpgradesToRare) || vanillaCards.hasOwnProperty(newCardObj.UpgradesToRare) || uploadingCards.hasOwnProperty(newCardObj.UpgradesToRare))) {
-                    newCardHTML += `<img id="svg_card_new_upgrade_rare" src="AtO_images/icon_upgrade_rare.png" class="mx-auto w-30p" hover-card-id="` + newCardObj.UpgradesToRare + `" tabindex="0" role="button" aria-pressed="true" alt="upgrade Rare"/>`;
-                    more = more - 1;
-                };
-                newCardHTML += `</div>`;
-                if (more > 0) {
-                    newCardHTML += `<div class="mx-auto w-100 text-center">... and ` + more + ` more!</div>`;
-                    // #TODO: it would be nice to instead have these listed out (rhs of card?) and hoverable.
-                };
-                $("#svg_card_new [hover-card-id]").popover("dispose");
-                $("#svg_card_new").html(newCardHTML);
-                boxfitCard("#svg_card_new");
-                if ($("#svg_card_new [hover-card-id]").length > 0) {
-                    setupHoverCards("#svg_card_new");
-                };
-            });
-        } else {
-            otherDone = true;
-        };
-    });
-};
+async function readNewCards(request) {
+    if ($('#radio_new_card_upload').prop('checked')) {
+        const files = Array.from($('#file_new_card_upload')[0].files);
+        return files.length ? readCardFiles(files, request) : null;
+    }
+    if ($('#radio_new_card_json').prop('checked')) {
+        return {cards: [cardCaseClean(JSON.parse($('#text_new_card_json').val()))]};
+    }
+    const vanilla = $('#radio_new_card_vanilla').prop('checked');
+    if (!vanilla && !$('#radio_new_card_custom').prop('checked')) return {cards: [defaultCard]};
+    const source = vanilla ? vanillaCards : customCards;
+    const id = $(vanilla ? '#select_new_card_vanilla' : '#select_new_card_custom').val();
+    if (id == null) return null;
+    if (vanilla) await addVanillaCard(id);
+    if (request !== previewRequest || !Object.hasOwn(source, id)) return null;
+    const card = source[id];
+    const upgrades = [card.UpgradesTo1, card.UpgradesTo2, card.UpgradesToRare].filter(Boolean);
+    if (vanilla) await Promise.all(upgrades.map(upgrade => addVanillaCard(upgrade)));
+    return {cards: [card, ...upgrades.filter(upgrade => Object.hasOwn(source, upgrade)).map(upgrade => source[upgrade])]};
+}
+
+async function getNewCardObjects() {
+    resetUploadPreview();
+    const request = previewRequest;
+    const create = $('#btn_new_card_create').text('Create').attr('data-create-mode', 'create');
+    if ($('#radio_new_card_upload').prop('checked') && $('#file_new_card_upload')[0].files.length) {
+        $('#svg_card_new').append('<div class="spinner-border d-block mx-auto mt-4" role="status"></div>');
+    }
+    try {
+        const incoming = await readNewCards(request);
+        if (!incoming || request !== previewRequest) return;
+        uploadingCards = Object.fromEntries(incoming.cards.map(card => [card.ID, {...card}]));
+        uploadingSprites = incoming.sprites || {};
+        const first = incoming.cards[0];
+        const exists = !!first.ID && Object.hasOwn(customCards, first.ID);
+        const card = exists ? customCards[first.ID] : first;
+        const svg = await generateCardSVG(card, !exists);
+        if (request !== previewRequest) return;
+        if (exists) {
+            create.text('Show in Editor').attr('data-create-mode', 'show');
+            $('#btn_new_card_overwrite').toggleClass('visually-hidden', $('#radio_new_card_custom').prop('checked'));
+            $('#btn_new_card_copy, #label_new_card_already_exists').removeClass('visually-hidden');
+        }
+        const preview = $('#svg_card_new').empty();
+        preview.append($('<div>').html(svg));
+        const icons = $('<div class="d-flex mt-1 mx-auto">').appendTo(preview);
+        let more = Object.keys(uploadingCards).length - 1;
+        for (const [suffix, id] of [['a', card.UpgradesTo1], ['b', card.UpgradesTo2], ['rare', card.UpgradesToRare]]) {
+            if (!id || ![customCards, vanillaCards, uploadingCards].some(cards => Object.hasOwn(cards, id))) continue;
+            $('<img>', {
+                id: 'svg_card_new_upgrade_' + suffix, src: 'AtO_images/icon_upgrade_' + suffix + '.png',
+                class: 'mx-auto w-30p', 'hover-card-id': id, tabindex: 0, role: 'button', alt: 'upgrade ' + suffix
+            }).appendTo(icons);
+            more--;
+        }
+        if (more > 0) $('<div class="mx-auto w-100 text-center">').text('... and ' + more + ' more!').appendTo(preview);
+        boxfitCard('#svg_card_new');
+        setupHoverCards('#svg_card_new');
+        $('#btn_new_card_create, #btn_new_card_overwrite, #btn_new_card_copy').prop('disabled', false);
+    } catch (error) {
+        if (request !== previewRequest) return;
+        $('#svg_card_new').empty();
+        if ($('#radio_new_card_json').prop('checked')) $('#label_new_card_json_invalid').removeClass('visually-hidden');
+        else $('#card_upload_error').prop('hidden', false);
+    }
+}
 
 function updateCardList() {
     $("#menu_card_list [hover-card-id]").popover("dispose");
@@ -14494,7 +14421,7 @@ async function setupHoverCards(where) {
             } else if (vanillaCards.hasOwnProperty(cardID)) {
                 hoverCardSVGs[cardID] = await generateCardSVG(vanillaCards[cardID]);
             } else if (uploadingCards.hasOwnProperty(cardID)) {
-                hoverCardSVGs[cardID] = await generateCardSVG(uploadingCards[cardID]);
+                hoverCardSVGs[cardID] = await generateCardSVG(uploadingCards[cardID], true);
             } else {
                 console.log("Card not found for setupHoverCards: " + cardID);
                 return;
@@ -14502,6 +14429,7 @@ async function setupHoverCards(where) {
             if (!el.isConnected) return;
             $(el).popover({
                 html: true,
+                animation: false,
                 content: function () {
                     if (typeof $(el).attr("hover-card-id") !== 'undefined' && $(el).attr("hover-card-id") !== false && hoverCardSVGs.hasOwnProperty($(this).attr("hover-card-id") === " " ? "" : $(this).attr("hover-card-id"))) {
                         return `<div class="text-center" style="width: 250px;">` + hoverCardSVGs[$(this).attr("hover-card-id") === " " ? "" : $(this).attr("hover-card-id")] + `</div>`;
@@ -14813,80 +14741,68 @@ async function addVanillaCard(cardID) {
 };
 
 async function newCardCreate(createType) {
-    if (uploadingCards == {}) {
-        // do nothing? shake a lil?
+    const incoming = uploadingCards;
+    const images = uploadingSprites;
+    const cards = Object.values(incoming);
+    if (!cards.length) return;
+    if (createType === 'show') {
+        cardObj = customCards[cards[0].ID];
     } else {
-        // console.log("THE ENTIRE UPLOADINGCARDS");
-        // console.log(uploadingCards);
-        for (var a = 0; a < Object.keys(uploadingSprites).length; a++) {
-            await addCustomSprite(Object.keys(uploadingSprites)[a], uploadingSprites[Object.keys(uploadingSprites)[a]]);
-            // how do you deal with duplicates? probs just overwrite tbh
-        };
-        for (var a = 0; a < Object.keys(uploadingCards).length; a++) {
-            var newCardObj = defaultCard;
-            if (createType == "show") {
-                newCardObj = uploadingCards[Object.keys(uploadingCards)[a]];
-                if (customCards.hasOwnProperty(newCardObj.ID)) {
-                    cardObj = customCards[newCardObj.ID];
-                } else {
-                    // ... ??? I mean, this only arises if the user has... cleared customCards while the new card modal is open?
-                    // I think just close it and let the user reopen
+        await refreshTemplateMetadata(incoming);
+        for (const [name, blob] of Object.entries(images)) addCustomSprite(name, blob);
+        for (const card of cards) {
+            if (createType === 'copy') {
+                for (let suffix = 2; suffix < 1000; suffix++) {
+                    if (Object.hasOwn(customCards, card.ID + suffix) || Object.hasOwn(vanillaCards, card.ID + suffix)) continue;
+                    card.ID += suffix;
+                    card.BaseCard += suffix;
+                    for (const field of ['UpgradedFrom', 'UpgradesTo1', 'UpgradesTo2', 'UpgradesToRare']) {
+                        if (card[field]) card[field] += suffix;
+                    }
+                    break;
                 }
-                break;
-            } else if (createType == "copy") {
-                newCardObj = Object.assign({}, uploadingCards[Object.keys(uploadingCards)[a]]);
-                for (var b = 2; b < 1000; b++) {
-                    if (!customCards.hasOwnProperty(newCardObj.ID + b) && !vanillaCards.hasOwnProperty(newCardObj.ID + b)) {
-                        newCardObj.ID = newCardObj.ID + b;
-                        newCardObj.BaseCard = newCardObj.BaseCard + b;
-                        if (newCardObj.UpgradedFrom.length > 0) { newCardObj.UpgradedFrom += b; };
-                        if (newCardObj.UpgradesTo1.length > 0) { newCardObj.UpgradesTo1 += b; };
-                        if (newCardObj.UpgradesTo2.length > 0) { newCardObj.UpgradesTo2 += b; };
-                        if (newCardObj.UpgradesToRare.length > 0) { newCardObj.UpgradesToRare += b; };
-                        break;
-                    };
-                };
-                customCards[newCardObj.ID] = newCardObj;
-            } else { // create, overwrite
-                newCardObj = Object.assign({}, uploadingCards[Object.keys(uploadingCards)[a]]);
-                // console.log("creating card: " + newCardObj.ID);
-                // console.log(newCardObj);
-                customCards[newCardObj.ID] = Object.assign({}, uploadingCards[Object.keys(uploadingCards)[a]]);;
-                // console.log(customCards[newCardObj.ID]);
-            };
-            if (a === 0) { cardObj = newCardObj; };
-        };
-    };
-    closeNewCardModal();
-};
-
-function closeNewCardModal() {
+            }
+            customCards[card.ID] = card;
+        }
+        cardObj = cards[0];
+    }
     cardObject2Fields(cardObj);
-    updateDisplay();
-    $("#text_new_card_json").val("");
-    $("#svg_card_new").html("");
-    bootstrap.Modal.getOrCreateInstance("#modal_new_card").hide();
-};
+    await updateDisplay();
+    $('#text_new_card_json').val('');
+    bootstrap.Modal.getOrCreateInstance('#modal_new_card').hide();
+}
+
+async function loadCardSet(data, images) {
+    const cards = data.cards;
+    await refreshTemplateMetadata(cards);
+    for (const [id, card] of Object.entries(cards)) {
+        if (card) cards[id] = advancedEffects.reconcile(card);
+    }
+    if (!Object.keys(cards).length) cards[''] = structuredClone(defaultCard);
+    const selected = Object.hasOwn(cards, data.selected) ? cards[data.selected] : Object.values(cards)[0];
+    resetUploadPreview();
+    hoverCardSVGs = {};
+    $('#btn_menu_delete, #btn_create_upgrades, #btn_menu_download').popover('hide');
+    $('#file_new_card_upload, #file_upload_sprite, #text_new_card_json').val('');
+    $('#radio_new_card_default').prop('checked', true);
+    $('#select_new_card_custom').empty();
+    $('#custom_sprite_container img').tooltip('dispose');
+    $('#custom_sprite_container').empty();
+    $('#select_sprite_picker [data-set-sprite]').remove();
+    for (const [key, url] of Object.entries(customSpriteObjURLs)) {
+        if (url !== bundledSpriteURLs[key]) URL.revokeObjectURL(url);
+    }
+    customSprites = {};
+    customSpriteObjURLs = {...bundledSpriteURLs};
+    customCards = cards;
+    medsLocks = data.locks;
+    for (const {name, blob} of images) addCustomSprite(name, blob, true);
+    await selectEditorCard(selected);
+    updateCardList();
+    $('#menu_card_list').scrollTop(0);
+}
 
 async function startUp() {
-    // this is literally only off in its own async function because I am a noob that doesn't know how to cleanly await generateCardSVG :(
-    // (I think the answer is to just .then it?)
-
-    db.open().then(() => {
-        return db.sprites.where('type').equals('card').toArray();
-    }).then((sprites) => {
-        for (var a = 0; a < sprites.length; a++) {
-            addCustomSprite(sprites[a]["name"], sprites[a]["blob"], true);
-        };
-    }).catch(Dexie.MissingAPIError, () => {
-        console.log("database ERROR: could not find indexedDB API");
-    }).catch((e) => {
-        console.log("database ERROR: " + e);
-    });
-
-    
-
-    if (localStorage.getItem("medsLocks") !== null) { medsLocks = JSON.parse(localStorage.getItem("medsLocks")); };
     if (localStorage.getItem("settings_advanced") == "true") { $("#check_show_advanced").prop("checked", true) };
     if (localStorage.getItem("settings_side_menu_absolute") == "false") { $("#check_side_menu_absolute").prop("checked", false) };
     resizeWindow();
@@ -14913,7 +14829,8 @@ async function startUp() {
         if (prefetched.blob) {
             // create object URL
             vanillaSprites[prefetched.name] = prefetched.blob;
-            if (!Object.hasOwn(customSpriteObjURLs, prefetched.name)) customSpriteObjURLs[prefetched.name] = URL.createObjectURL(prefetched.blob);
+            bundledSpriteURLs[prefetched.name] = URL.createObjectURL(prefetched.blob);
+            customSpriteObjURLs[prefetched.name] = bundledSpriteURLs[prefetched.name];
             $("#secret_sprite_container").append(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[prefetched.name] + `" custom-sprite-id="` + prefetched.name + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + prefetched.name + `.png" aria-label="` + prefetched.name + `"/></div>`);
             bootstrap.Tooltip.getOrCreateInstance('[custom-sprite-id="' + prefetched.name + '"]');
             $('[custom-sprite-id="' + prefetched.name + '"]').on('click', function () {
@@ -14927,106 +14844,79 @@ async function startUp() {
         };
     };
 
-    if (localStorage.getItem("customCards") !== null) {
-        customCards = JSON.parse(localStorage.getItem("customCards"));
-        for (const [id,card] of Object.entries(customCards)) {
-            if (card) customCards[id] = advancedEffects.reconcile(card);
-        }
+    if (!await cardSets.start()) {
+        $('#loading_card_creator').addClass('visually-hidden');
+        return;
     }
-    if (Object.keys(customCards).length < 1) { customCards[""] = defaultCard; };
-
-    if (localStorage.getItem("currentCardID") !== null && customCards.hasOwnProperty(localStorage.getItem("currentCardID"))) {
-        cardObj = customCards[localStorage.getItem("currentCardID")];
-    } else {
-        // currentCardID either not stored or not found in customCards
-        cardObj = customCards[Object.keys(customCards)[0]];
-    };
-    cardObject2Fields(cardObj);
-    updateDisplay();
     $("#show_side_menu.visually-hidden").removeClass("visually-hidden");
     $("#accordion_card_data.visually-hidden").removeClass("visually-hidden");
     $("#loading_card_creator").addClass("visually-hidden");
 
-    updateDisplay();
-    if (localStorage.getItem("cardview_open") === "false") {
-        $("#btn_menu_show.active").removeClass("active");
-        $("#btn_menu_show i.bi-eye-fill").removeClass("bi-eye-fill");
-        $("#btn_menu_show i").addClass("bi-eye-slash-fill");
-        bsSideCardShow.hide();
-    } else {
-        bsSideCardShow.show();
-    };
-    if (localStorage.getItem("cardlist_open") === "false") {
-        $("#svg_card_side.b-b-0").removeClass("b-b-0");
-        $("#svg_card_side").addClass("b-b-6");
-        $("#btn_menu_list.active").removeClass("active");
-        bsSideCardList.hide();
-    } else {
-        bsSideCardList.show();
-    };
-    if (localStorage.getItem("cardview_open") === "false" && localStorage.getItem("cardlist_open") === "false") {
-        $("#btn_menu_new.b-bl-0").removeClass("b-bl-0");
-        $("#btn_menu_list.b-br-0").removeClass("b-br-0");
-    };
-
+    updateCardListDisplay();
     if (localStorage.getItem("seen_help") != "true") {
         localStorage.setItem("seen_help", "true");
         bootstrap.Modal.getOrCreateInstance("#modal_help").show();
     };
 };
 
-async function addCustomSprite(originalSpriteName, sprite, startup = false) {
-    var spriteName = originalSpriteName.toLowerCase();
-    customSprites[spriteName] = sprite;
-    // revoke object URL if it already exists
-    if (customSpriteObjURLs.hasOwnProperty(spriteName)) { URL.revokeObjectURL(customSpriteObjURLs[spriteName]); };
-    // create object URL
-    customSpriteObjURLs[spriteName] = URL.createObjectURL(customSprites[spriteName]);
-    $("#custom_sprite_container").prepend(`<div class="col"><img class="img-fluid rounded-2" role="button" src="` + customSpriteObjURLs[spriteName] + `" custom-sprite-id="` + spriteName + `" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="` + spriteName + `.png" aria-label="` + spriteName + `"/></div>`);
-    const tooltip = bootstrap.Tooltip.getOrCreateInstance('[custom-sprite-id="' + spriteName + '"]');
-    $('[custom-sprite-id="' + spriteName + '"]').on('click', function () {
-        $("#text_sprite").val($(this).attr("custom-sprite-id"));
-        if (typeof window.atoSpritePickerSync === "function") window.atoSpritePickerSync();
-        bootstrap.Modal.getOrCreateInstance("#modal_sprite_library").hide();
+function ensureSetSpriteOption(name) {
+    const picker = document.getElementById('select_sprite_picker');
+    if (!Array.from(picker.options).some(option => option.value === name)) {
+        $('<option/>', {value: name, text: spriteDisplayName(name), 'data-set-sprite': ''}).appendTo(picker);
+    }
+}
+
+function addCustomSprite(originalSpriteName, sprite, startup = false) {
+    const name = originalSpriteName.toLowerCase();
+    ensureSetSpriteOption(name);
+    if (Object.hasOwn(customSprites, name)) {
+        $('#custom_sprite_container img').filter((index, image) => image.getAttribute('custom-sprite-id') === name)
+            .tooltip('dispose').parent().remove();
+    }
+    if (customSpriteObjURLs[name] && customSpriteObjURLs[name] !== bundledSpriteURLs[name]) {
+        URL.revokeObjectURL(customSpriteObjURLs[name]);
+    }
+    customSprites[name] = sprite;
+    customSpriteObjURLs[name] = URL.createObjectURL(sprite);
+    const image = $('<img>', {
+        class: 'img-fluid rounded-2', role: 'button', src: customSpriteObjURLs[name],
+        'custom-sprite-id': name, 'data-bs-title': name + '.png', 'aria-label': name
+    });
+    $('#custom_sprite_container').prepend($('<div class="col">').append(image));
+    image.tooltip({animation: false}).on('click', function () {
+        $('#text_sprite').val(name);
+        window.atoSpritePickerSync?.();
+        bootstrap.Modal.getOrCreateInstance('#modal_sprite_library').hide();
         updateDisplay();
     });
-    // JSON
-    if (!startup) {
-        db.open().then(() => {
-            return db.sprites.put({ name: spriteName, type: "card", blob: sprite })
-        }).catch(Dexie.MissingAPIError, () => {
-            console.log("database ERROR: could not find indexedDB API");
-        }).catch((e) => {
-            console.log("database ERROR: " + e);
-        });
-    };
-};
+    if (!startup) cardSets.save(name, sprite);
+}
 
-function resizeAndBlob(data, newWidth, newHeight) {
-    return new Promise(async function (resolve, reject) {
-        var img = document.createElement('img');
-        img.onload = function () {
-            var canvas = document.createElement('canvas');
-            var context = canvas.getContext('2d');
-            canvas.width = newWidth;
-            canvas.height = newHeight;
-            context.drawImage(this, 0, 0, newWidth, newHeight);
-            canvas.toBlob((blob) => {
-                resolve(blob);
-            });
-        };
-        img.src = data;
-    });
-};
+async function resizeAndBlob(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        canvas.getContext('2d').drawImage(image, 0, 0, 256, 256);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve));
+        if (!blob) throw new Error('Invalid sprite');
+        return blob;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
 
 function vanillaSpriteUrl(key) {
     return vanillaSpriteList.includes(key) ? 'AtO_images/card/' + encodeURIComponent(key) + '.png' : '';
 }
 
-async function addSpriteToZip(zip, name) {
+async function addSpriteToZip(zip, name, setSprites = customSprites) {
     if (!name) return false;
     const key = name.toLowerCase();
-    const source = [uploadingSprites, customSprites, vanillaSprites].find(group => Object.hasOwn(group, key));
+    const source = [setSprites, vanillaSprites].find(group => Object.hasOwn(group, key));
     let blob = source && source[key];
     const url = vanillaSpriteUrl(key);
     if (!blob && url) {

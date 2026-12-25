@@ -587,7 +587,6 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
     let previousCard;
     let preserved;
     let singleSidedTarget;
-    let legacyLinks;
     const loadedFields = new Set();
     const sections = new Map();
     const hasRows = key => Object.hasOwn(rows,key);
@@ -608,8 +607,6 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
             fields[key] = value;
         }
         preserved = structuredClone(fields);
-        legacyLinks = !card.AddCard && !item.CardToGain && !item.CardToGainList?.length ?
-            [card.RelatedCard,card.RelatedCard2,card.RelatedCard3] : null;
         singleSidedTarget = card.TargetType === 'SingleSided' ? card.TargetSide : null;
         loadedFields.clear();
         for (const [group,schema] of Object.entries(groups)) {
@@ -717,9 +714,6 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         syncBasicEdits(card);
         previousCard = card;
         Object.assign(card,structuredClone(preserved));
-        if (legacyLinks && !card.RelatedCard && !card.RelatedCard2 && !card.RelatedCard3) {
-            [card.RelatedCard,card.RelatedCard2,card.RelatedCard3] = legacyLinks.map(id=>id || '');
-        }
         if (singleSidedTarget && card.TargetType === 'Single' && card.TargetSide === singleSidedTarget) card.TargetType = 'SingleSided';
         for (const [group,schema] of Object.entries(groups)) {
             const target = isItem(group) ? item : card;

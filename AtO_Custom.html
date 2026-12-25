@@ -23,8 +23,8 @@
     <script src="jquery.boxfit.min.js"></script>
     <script src="others.js"></script>
     <nav class="navbar navbar-expand meds-bg-darkest fixed-top d-flex px-25" style="height: 56px !important;">
-        <div class="container-fluid py-0 mw-1920 ps-0 mx-auto-from-2320">
-            <a id="title-header" tabindex="0" class="navbar-brand" href="AtO.html" target="_blank"><span class="ato-title me-2">Across the Obelisk</span> <span class="text-light">Custom Content Creator: <i>Cards &amp; Items</i></span></a>
+        <div class="container-fluid py-0 mw-1920 ps-0 mx-auto-from-2320 overflow-hidden">
+            <a id="title-header" tabindex="0" class="navbar-brand text-truncate" href="AtO.html" target="_blank"><span class="ato-title me-2">Across the Obelisk</span> <span class="text-light">Custom Content Creator: <i>Cards &amp; Items</i></span></a>
             <!--<div class="navbar-nav ms-auto mt-0">
                 <a id="nav-link-info" tabindex="0" class="nav-link py-auto px-1 px-sm-2" target-pane="nav-info" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Info">
                     <span class="d-none d-sm-block">Info</span><span class="d-block d-sm-none"><i class="bi bi-info-circle" style="font-size: 30px;"></i></span>
@@ -37,7 +37,14 @@
                 </a>
             </div>-->
         </div>
-        <div class="fixed-top-spacer d-flex flex-column" style="width: 100% !important; max-width: 350px !important;"></div>
+        <div id="card_set_bar" class="input-group input-group-sm flex-nowrap flex-shrink-0" style="width: clamp(220px, 26vw, 360px)">
+            <label class="input-group-text bg-dark text-light border-secondary" for="select_card_set">
+                <i id="card_set_status" class="bi bi-collection" role="status"></i><span class="ms-1 d-none d-lg-inline">Card set</span>
+            </label>
+            <select id="select_card_set" class="form-select text-truncate meds-bg-darker text-light border-secondary" data-ato-skip disabled></select>
+            <button id="btn_new_set" type="button" class="btn btn-primary" title="New card set" aria-label="New card set" disabled><i class="bi bi-plus-lg"></i></button>
+            <button id="btn_manage_set" type="button" class="btn btn-secondary" title="Manage card set" aria-label="Manage card set" disabled><i class="bi bi-three-dots"></i></button>
+        </div>
         <div class="float-end ms-2 me-1" data-ato-skip>
             <select id="select_language" class="form-select form-select-sm meds-bg-darker text-light border-secondary" style="width: auto; min-width: 100px;" aria-label="Language / 语言">
                 <option value="zh">中文</option>
@@ -50,6 +57,32 @@
     </nav>
 
     <div id="meds-scrollbox" style="overflow: auto;">
+        <div class="alert alert-danger position-fixed top-0 start-50 translate-middle-x d-none" style="z-index: 1090; margin-top: 60px" id="card_set_error" role="alert">
+            <span data-ato-skip></span>
+            <button type="button" class="btn btn-sm btn-outline-danger ms-2" id="btn_retry_set">Retry save</button>
+        </div>
+        <div class="modal fade" id="modal_card_set" tabindex="-1" aria-labelledby="card_set_title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" id="card_set_form">
+                    <div class="modal-header bg-dark">
+                        <h1 class="modal-title fs-5" id="card_set_title" data-ato-skip></h1>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label for="card_set_name" class="form-label">Set name</label>
+                        <input type="text" id="card_set_name" class="form-control" maxlength="60" required autocomplete="off" aria-describedby="card_set_hint card_set_feedback">
+                        <div id="card_set_feedback" class="invalid-feedback" role="alert" data-ato-skip></div>
+                        <div id="card_set_hint" class="mt-2 small" data-ato-skip></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" id="btn_delete_set" class="btn btn-outline-danger me-auto">Delete set</button>
+                        <button type="button" id="btn_copy_set" class="btn btn-outline-info">Duplicate set</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" id="btn_save_set" class="btn btn-primary" data-ato-skip></button>
+                    </div>
+                </form>
+            </div>
+        </div>
         <div class="modal fade" id="modal_new_card" tabindex="-1" aria-labelledby="label_modal_new_card" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered" style="min-width: 730px;">
                 <div class="modal-content">
@@ -93,6 +126,7 @@
                                     </div>
                                     <input id="file_new_card_upload" class="form-control" type="file" accept=".json,.zip" multiple>
                                 </div>
+                                <div id="card_upload_error" class="text-danger mb-2" role="alert" hidden>Cannot import these files. Check the card JSON and images.</div>
                                 <div class="input-group mb-0 b-b-0 flex-nowrap">
                                     <div class="input-group-text b-b-0">
                                         <input class="form-check-input" type="radio" name="radio_new_card" id="radio_new_card_json" aria-labelled-by="label_new_card_json" meds-on-input="update-new-card">
@@ -156,8 +190,9 @@
                             <div class="tab-pane fade" id="sprite-library-tab-personal-pane" role="tabpanel" aria-labelledby="sprite-library-tab-personal" tabindex="0">
                                 <div class="input-group flex-nowrap mb-3">
                                     <input id="file_upload_sprite" class="form-control form-control-lg" type="file" accept=".png" multiple aria-label="control for uploading sprites">
-                                    <btn id="btn_upload_sprite" class="btn btn-lg btn-success" type="button" aria-label="upload sprite" disabled><i class="bi bi-upload"></i></btn>
+                                    <button id="btn_upload_sprite" class="btn btn-lg btn-success" type="button" aria-label="upload sprite" disabled><i class="bi bi-upload"></i></button>
                                 </div>
+                                <div id="sprite_upload_error" class="text-danger mb-2" role="alert" hidden>Unable to read the selected image.</div>
                                 <div class="container p-0">
                                     <div class="row row-cols-4 row-cols-xl-6 row-cols-xxl-8 g-3" id="custom_sprite_container">
                                     </div>
@@ -273,7 +308,7 @@
                             </div>
                             <hr class="my-2">
                             <div class="my-2 j">
-                                <button id="btn_delete_all" class="btn btn-danger">Clear ALL data</button>
+                                <button id="btn_delete_all" class="btn btn-danger">Clear current set</button>
                             </div>
                             <div class="my-2 j">feel free to suggest more?</div>
                             <div class="my-2 j">preferred auto-upgrade order? o:</div>
@@ -3022,6 +3057,7 @@
     <script src="i18n.js"></script>
     <script src="sound-preview.js"></script>
     <script src="fx-preview.js"></script>
+    <script src="card-sets.js"></script>
     <script src="AtO_Custom.js"></script>
 </body>
 </html>
