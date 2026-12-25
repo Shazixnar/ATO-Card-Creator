@@ -6,7 +6,7 @@ window.ATO_EFFECTS = (() => {
     for (const line of `
 Advanced card effects|高级卡牌效果|Erweiterte Karteneffekte
 Search effects or field names|搜索效果或字段名|Effekte oder Felder suchen
-Individual effects replace matching basic fields until disabled.|逐段效果优先于同类基础栏，关闭后恢复基础栏数值。|Einzeleffekte ersetzen die Basiswerte bis zur Deaktivierung.
+Individual effects override basic fields. Matching healing amounts and linked formulas stay in sync.|逐段效果优先。唯一对应的治疗量和已绑定的公式会与基础栏同步。|Einzeleffekte haben Vorrang. Eindeutige Heilwerte und verknüpfte Formeln werden synchronisiert.
 Use individual effects|启用逐段效果|Einzeleffekte verwenden
 Add entry|添加一项|Eintrag hinzufügen
 Remove entry|删除此项|Eintrag entfernen
@@ -168,6 +168,13 @@ TimesPerTurnAfterEffect|效果后计算回合次数|Zuglimit nach Effekt zählen
 DontTargetBoss|排除首领|Bosse ausschließen
 OverrideTargetText|替换目标说明|Zieltext ersetzen
 PetActivation|激活宠物|Haustier aktivieren
+CardPetActivation|打出卡牌时激活宠物|Begleiter beim Ausspielen aktivieren|Activate pet on card play
+ItemPetActivation|物品／附魔触发时激活宠物|Begleiter beim Auslösen des Gegenstands aktivieren|Activate pet on item or enchantment trigger
+ExtraSelfPetActivation|额外激活自身宠物一次|Eigenen Begleiter einmal zusätzlich aktivieren|Activate your own pet one extra time
+Independent of normal activation. Self plus this option activates your pet twice. Requires compatible Obeliskial Content.|独立于常规激活。与「自身」同时启用时，每次触发共激活自身宠物两次。需要支持此选项的 Obeliskial Content。|Unabhängig von der normalen Aktivierung. Zusammen mit „Selbst“ wird der eigene Begleiter zweimal aktiviert. Erfordert kompatibles Obeliskial Content.
+CurrentTarget|当前目标|Aktuelles Ziel
+For your own pet or the whole team, use Item triggers.|激活自身或全队宠物，请在「物品／附魔 · 触发与目标」中设置。|Eigene Begleiter oder das ganze Team unter Gegenstandsauslösern einstellen.
+Activates each selected pet once per trigger. Card count does not change this.|每次触发时，选中的宠物各激活一次。生成卡牌的数量不影响激活次数。|Pro Auslösung wird jeder ausgewählte Begleiter einmal aktiviert, unabhängig von der Kartenanzahl.
 PetBonusDamageTypeEnchant|附魔宠物伤害类型|Schadensart für Haustier
 PetBonusDamageAmountEnchant|附魔宠物伤害加成|Bonusschaden für Haustier
 ConvertReceivedDebuffsIntoDamage|受到的诅咒转为伤害|Erhaltene Flüche in Schaden umwandeln
@@ -407,6 +414,7 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         const section = /Activat|Trigger|TargetText|TimesPerTurn|TimesPerCombatSelf|Secondary|Stealth|Delayed|Condition|TargetRequires|DontTarget|PreventApply/.test(key) ? 'ItemTriggers' :
             /Damage|Reflect|Block|Resistance/.test(key) ? 'ItemDamage' : /Aura|Curse|Heal|Purge|Dispel|Gain|Choice|Stanza/.test(key) ? 'ItemStatuses' : 'ItemOther';
         groups[section][key] = itemTypes[type] || type;
+        if (key === 'PetActivation') groups.ItemTriggers.ExtraSelfPetActivation = flag;
     }
     const defaults = {ConvertTarget:'RandomHero',ConvertMultiplier:1,DamageFromOwnAuraMultiplier:1,DamageFromTargetAuraCurseMultiplier:1};
     function baseValue(key,type) {
@@ -483,7 +491,61 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         Auras:['Aura','Aura2','Aura3','AuraSelf','AuraSelf2','AuraSelf3'], Curses:['Curse','Curse2','Curse3','CurseSelf','CurseSelf2','CurseSelf3'],
         HealEffects:['Heal','HealSelf','HealSides','HealSelfPerDamageDonePercent'], EnergyRecharges:['EnergyRecharge']
     };
+    const healInputs = {Heal:'amount_healing_target', HealSelf:'amount_healing_self', HealSides:'amount_healing_sides', HealSelfPerDamageDonePercent:'amount_vampirism'};
+    const slotFor = (card,effect) => ['Global','1','2'].find(slot=>card[specialValueKey(effect,slot)]);
+    function healField(row) {
+        if (!row) return;
+        if (row.HealType === 'PerDamageDonePercent' && row.HealTarget === 'Self') return 'HealSelfPerDamageDonePercent';
+        if (row.HealType !== 'Normal') return;
+        return {Target:'Heal',Self:'HealSelf',Sides:'HealSides'}[row.HealTarget];
+    }
+    function singleHeal(entries,row) {
+        const field = healField(row);
+        if (!field || row.Condition && row.Condition !== 'None' || row.RequireStanza || row.RequireStanzaLead ||
+            row.RequiredTargetAuraCurse || row.RequiredTargetAuraCurse2 || row.RequiredTargetHpBelowPercent || row.RequiredTargetAuraCurseAbsent) return;
+        if (entries.filter(other=>healField(other)===field).length === 1) return field;
+    }
+    function slotFormula(card,slot) {
+        return {ValueType:card['SpecialValue'+slot] || 'None', AuraCurseName:card['SpecialAuraCurseName'+slot] || '',
+            Modifier:Number(card['SpecialValueModifier'+slot]) || 0, IsGlobal:slot==='Global'};
+    }
+    function sameSource(value,source) {
+        return value && value.ValueType === source.ValueType && (value.AuraCurseName || '') === source.AuraCurseName && !!value.IsGlobal === source.IsGlobal;
+    }
+    function reconcile(card) {
+        const itemKey = card.ItemEnchantment ? 'ItemEnchantment' : card.Item ? 'Item' : null;
+        if (itemKey && ['Self','AllTeam'].includes(card.PetActivation)) {
+            const serialized = typeof card[itemKey] === 'string';
+            let item = card[itemKey];
+            if (serialized) {
+                try { item = JSON.parse(item); } catch { item = null; }
+            }
+            if (item && typeof item === 'object' && !Array.isArray(item) &&
+                (!item.PetActivation || item.PetActivation === 'None' || item.PetActivation === card.PetActivation)) {
+                const updated = {...item,PetActivation:card.PetActivation};
+                card = {...card,PetActivation:'None',[itemKey]:serialized ? JSON.stringify(updated) : updated};
+            }
+        }
+        const entries = card.NativeEffects?.HealEffects;
+        if (!Array.isArray(entries) || entries.length !== 1 || !entries[0]) return card;
+        const row = entries[0];
+        const field = singleHeal(entries,row);
+        let updated;
+        if (field === 'HealSelfPerDamageDonePercent' && !usesFormula(row.SpecialValue) && card[field] > 0 && card[field] !== row.Heal) {
+            updated = {...row,Heal:card[field]};
+        } else if (field === 'Heal' || field === 'HealSelf') {
+            const slot = slotFor(card,field);
+            if (slot && card['SpecialValueModifier'+slot] != null) {
+                const source = slotFormula(card,slot);
+                if (usesFormula(row.SpecialValue) && sameSource(row.SpecialValue,source) && row.SpecialValue.Modifier !== source.Modifier) {
+                    updated = {...row,SpecialValue:{...row.SpecialValue,Modifier:source.Modifier}};
+                }
+            }
+        }
+        return updated ? {...card,NativeEffects:{...card.NativeEffects,HealEffects:[updated]}} : card;
+    }
     function previewCard(card) {
+        card = reconcile(card);
         if (!card.NativeEffects) return card;
         const copy = {...card};
         for (const [key,fields] of Object.entries(legacyKeys)) if (card.NativeEffects[key]) {
@@ -496,21 +558,18 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
     }
     function basicRows(key,card) {
         const result = [];
-        const slotFor = effect => ['Global','1','2'].find(index=>card[specialValueKey(effect,index)]);
         function add(effect, entry) {
-            const slot = slotFor(effect);
-            if (slot) entry[key==='EnergyRecharges' ? 'EnergyRechargeSpecialValue' : 'SpecialValue'] = {
-                ValueType:card['SpecialValue'+slot], AuraCurseName:card['SpecialAuraCurseName'+slot], Modifier:card['SpecialValueModifier'+slot], IsGlobal:slot==='Global'
-            };
+            const slot = slotFor(card,effect);
+            if (slot) entry[key==='EnergyRecharges' ? 'EnergyRechargeSpecialValue' : 'SpecialValue'] = slotFormula(card,slot);
             result.push(normalized(rows[key],entry));
         }
         if (key === 'DamageOriginal') {
             for (const suffix of ['','2']) for (const [field,target] of [['Damage','Target'],['DamageSelf','Self'],['DamageSides','SideLeft'],['DamageSides','SideRight']]) {
-                if (card[field+suffix] || field==='Damage' && slotFor(field+suffix)) add('Damage'+suffix,{Damage:card[field+suffix],DamageType:card['DamageType'+suffix],DamageTarget:target,IgnoreBlock:card['IgnoreBlock'+suffix]});
+                if (card[field+suffix] || field==='Damage' && slotFor(card,field+suffix)) add('Damage'+suffix,{Damage:card[field+suffix],DamageType:card['DamageType'+suffix],DamageTarget:target,IgnoreBlock:card['IgnoreBlock'+suffix]});
             }
         } else if (key === 'HealEffects') {
             for (const [field,target] of [['Heal','Target'],['HealSelf','Self'],['HealSides','Sides'],['HealSelfPerDamageDonePercent','Self']]) {
-                if (card[field] || slotFor(field)) add(field,{Heal:card[field],HealTarget:target,HealType:field.endsWith('Percent')?'PerDamageDonePercent':'Normal'});
+                if (card[field] || slotFor(card,field)) add(field,{Heal:card[field],HealTarget:target,HealType:field.endsWith('Percent')?'PerDamageDonePercent':'Normal'});
             }
         } else if (key === 'EnergyRecharges') {
             if (card.EnergyRecharge || card.EnergyRechargeSpecialValueGlobal) add('EnergyRecharge',{EnergyRecharge:card.EnergyRecharge});
@@ -525,6 +584,7 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         return result;
     }
     const state = {};
+    let previousCard;
     let preserved;
     let singleSidedTarget;
     let legacyLinks;
@@ -538,6 +598,7 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         return JSON.stringify(state[group][key]) !== JSON.stringify(initial[group][key]);
     }
     function load(card,item) {
+        previousCard = card;
         const fields = {};
         for (const key of preservedKeys) {
             if (!Object.hasOwn(card,key)) continue;
@@ -575,8 +636,86 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         refresh(card);
         if (document.getElementById('advanced-body').classList.contains('show')) showActive();
     }
+    function editHeal(path) {
+        const [,group,index,key,property] = path.split('.');
+        if (group !== 'HealEffects') return;
+        const entries = state.NativeEffects.HealEffects;
+        const row = entries[index];
+        const field = singleHeal(entries,row);
+        if (!field) return;
+        if (key === 'Heal') document.getElementById(healInputs[field]).value = row.Heal;
+        if (key !== 'SpecialValue' || property === 'Operation' || !['Heal','HealSelf'].includes(field)) return;
+        const slot = slotFor(previousCard,field);
+        if (!slot) return;
+        const number = slot === 'Global' ? 3 : Number(slot);
+        const binding = document.getElementById('check_sv'+number+(field === 'Heal' ? '_heal' : '_heal_self'));
+        const formula = row.SpecialValue;
+        const source = slotFormula(previousCard,slot);
+        if (sameSource(formula,source) && formula.Modifier === source.Modifier) return;
+        if (formula.IsGlobal !== (slot === 'Global') || statusFormulaSlots()[number-1].bindings.length > 1) {
+            binding.checked = false;
+        } else {
+            writeStatusFormula(number,formula.ValueType,formula.AuraCurseName,formula.Modifier);
+        }
+    }
+    function syncBasicEdits(card) {
+        const native = state.NativeEffects;
+        let changed = false;
+        function link(effect,formula) {
+            const before = slotFor(previousCard,effect);
+            const after = slotFor(card,effect);
+            if (before) {
+                const source = slotFormula(previousCard,before);
+                if (!sameSource(formula,source) || formula.Modifier !== source.Modifier) return;
+            } else if (!after || usesFormula(formula)) return;
+            const next = after ? slotFormula(card,after) : normalized(special,{});
+            if (sameSource(formula,next) && formula.Modifier === next.Modifier) return;
+            Object.assign(formula,next);
+            changed = true;
+        }
+        for (const row of native.HealEffects || []) {
+            const field = singleHeal(native.HealEffects,row);
+            if (!field) continue;
+            if (card[field] !== previousCard[field] && row.Heal !== card[field]) {
+                row.Heal = card[field];
+                changed = true;
+            }
+            if (field === 'Heal' || field === 'HealSelf') link(field,row.SpecialValue);
+        }
+        const hits = native.DamageOriginal?.filter(row=>row.DamageTarget === 'Target') || [];
+        for (const [index,row] of hits.slice(0,2).entries()) {
+            const suffix = index ? '2' : '';
+            if (previousCard['DamageType'+suffix] === row.DamageType) link('Damage'+suffix,row.SpecialValue);
+        }
+        for (const kind of ['Aura','Curse']) {
+            const entries = native[kind+'s'] || [];
+            for (const row of entries) {
+                if (!['Self','Target'].includes(row.Target) || !row[kind]) continue;
+                const key = kind+(row.Target === 'Self' ? 'Self' : '');
+                const matches = ['','2','3'].filter(suffix=>previousCard[key+suffix] === row[kind]);
+                if (matches.length === 1 && entries.filter(other=>other[kind] === row[kind] && other.Target === row.Target).length === 1) {
+                    link(kind+'Charges'+matches[0],row.SpecialValue);
+                }
+            }
+        }
+        if (native.EnergyRecharges?.length === 1) link('EnergyRecharge',native.EnergyRecharges[0].EnergyRechargeSpecialValue);
+        if (usesFormula(native.DrawFormula)) link('DrawCard',native.DrawFormula);
+        if (usesFormula(native.SelfHealthLossFormula)) link('SelfHealthLoss',native.SelfHealthLossFormula);
+        const global = native.CardSpecialValue;
+        const previous = slotFormula(previousCard,'Global');
+        if (usesFormula(global) && sameSource(global,previous) && global.Modifier === previous.Modifier) {
+            const next = slotFormula(card,'Global');
+            if (!sameSource(global,next) || next.Modifier !== global.Modifier) {
+                Object.assign(global,next);
+                changed = true;
+            }
+        }
+        if (changed && sections.get('NativeEffects')?.lastElementChild.childElementCount) render('NativeEffects');
+    }
     function save(card,item) {
         if (!preserved) return;
+        syncBasicEdits(card);
+        previousCard = card;
         Object.assign(card,structuredClone(preserved));
         if (legacyLinks && !card.RelatedCard && !card.RelatedCard2 && !card.RelatedCard3) {
             [card.RelatedCard,card.RelatedCard2,card.RelatedCard3] = legacyLinks.map(id=>id || '');
@@ -623,14 +762,22 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
     function inputField(parent,key,type,value,change,path) {
         const label = element('label',parent,'col-12 col-sm-6 col-xl-4 d-flex flex-column gap-1 small');
         label.title = key;
-        element('span',label,'fw-semibold',translate(key));
-        const options = formOptions(type);
+        const pet = key === 'PetActivation';
+        const item = path.startsWith('Item');
+        element('span',label,'fw-semibold',translate(pet ? item ? 'ItemPetActivation' : 'CardPetActivation' : key));
+        const options = pet ? item ? ['None','Self','AllTeam'] : ['None','CurrentTarget'] : formOptions(type);
         const input = element(options?'select':'input',label,options?'form-select form-select-sm':type===flag?'form-check-input mt-1':'form-control form-control-sm');
+        if (pet) element('small',label,'text-body-secondary',translate(item ? 'Activates each selected pet once per trigger. Card count does not change this.' : 'For your own pet or the whole team, use Item triggers.'));
+        if (key === 'ExtraSelfPetActivation') element('small',label,'text-body-secondary',translate('Independent of normal activation. Self plus this option activates your pet twice. Requires compatible Obeliskial Content.'));
         input.dataset.field = path;
         const numeric = type === 'Single' || type === number;
         if (options) {
             for (const option of options) input.add(new Option(optionLabel(type,option),option));
-            if (value && !options.includes(value)) input.add(new Option(value,value));
+            if (value && !options.includes(value)) {
+                const legacy = new Option(optionLabel(type,value),value);
+                legacy.disabled = pet;
+                input.add(legacy);
+            }
             input.value = value;
         } else if (type === flag) {
             input.type = 'checkbox';
@@ -650,6 +797,7 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
                 if (type === 'Numbers') next = next.map(part=>Math.trunc(Number(part)||0));
             }
             change(normalized(type,next,key));
+            if (path.startsWith('NativeEffects.HealEffects.')) editHeal(path);
             updateDisplay();
         };
         if (numeric) input.onchange = () => { input.value = normalized(type,input.value,key); };
@@ -736,7 +884,7 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         const search = document.getElementById('advanced-search');
         search.placeholder = translate('Search effects or field names');
         search.setAttribute('aria-label',search.placeholder);
-        document.getElementById('advanced-help').textContent = translate('Individual effects replace matching basic fields until disabled.');
+        document.getElementById('advanced-help').textContent = translate('Individual effects override basic fields. Matching healing amounts and linked formulas stay in sync.');
         for (const [group,schema] of Object.entries(groups)) {
             const section = element('details',root,'border rounded px-2 py-1 mb-2');
             section.dataset.group = group;
@@ -746,6 +894,8 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
             element('div',section,'py-2');
             section.ontoggle = () => { if (section.open && !section.lastElementChild.childElementCount) render(group); };
             const tokens = [group,...JSON.stringify(schema).match(/[A-Za-z0-9_]+/g)];
+            if (group === 'Companions') tokens.push('CardPetActivation');
+            if (group === 'ItemTriggers') tokens.push('ItemPetActivation');
             for (const type of new Set(tokens)) if (data.enums[type]) tokens.push(...data.enums[type]);
             section.dataset.search = [...new Set(tokens)].map(key=>key+' '+translate(key)).join(' ').toLowerCase();
         }
@@ -776,7 +926,9 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
             for (const entry of normalized([schema],card.NativeEffects?.[key])) {
                 const formula = entry.SpecialValue || entry.EnergyRechargeSpecialValue;
                 const base = entry.Damage ?? entry.Heal ?? entry.Charges ?? entry.EnergyRecharge;
-                const amount = nativeAmount(formula,base,values);
+                const heal = key === 'HealEffects';
+                const placeholder = heal && entry.HealType === 'Normal' && base === 1 && formula.Operation === 'ADD' && usesFormula(formula);
+                const amount = placeholder ? values.formula(formula.ValueType,formula.AuraCurseName,formula.Modifier) : nativeAmount(formula,base,values);
                 const target = entry.Target || entry.HealTarget || entry.DamageTarget;
                 const conditions = [];
                 if (entry.Condition && entry.Condition !== 'None') conditions.push(span(entry.Condition));
@@ -785,13 +937,17 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
                 if (entry.RequiredTargetAuraCurse || entry.RequiredTargetAuraCurse2) conditions.push((entry.RequiredTargetAuraCurseAbsent ? span('Absent') : '') + inlineIconHTML(entry.RequiredTargetAuraCurse) + inlineIconHTML(entry.RequiredTargetAuraCurse2));
                 if (entry.RequiredTargetHpBelowPercent) conditions.push(`HP &lt; ${entry.RequiredTargetHpBelowPercent}%`);
                 let content = conditions.length ? `<small>[${conditions.join(' · ')}]</small> ` : '';
+                if (heal && target === 'Self' && entry.HealType === 'PerDamageDonePercent' && !usesFormula(formula)) {
+                    if (base > 0) text += line(content+'Heal yourself for '+base+'% of the damage done');
+                    continue;
+                }
                 if (!['Target','TARGET'].includes(target)) content += span(target)+' ';
                 if (entry.TargetTeam && entry.TargetTeam !== 'HEROES') content += span(entry.TargetTeam)+' ';
                 if (entry.ApplyMode === 'ConvertAllDebuffsIntoSelectedCurse') content += span('Convert all curses into');
                 if (key === 'HealEffects' && entry.HealType !== 'Normal') content += span(entry.HealType)+' ';
                 const icon = entry.DamageType || entry.Aura || entry.Curse || (key === 'HealEffects' ? 'heal' : key==='EnergyRecharges' ? 'energy' : '');
                 const verb = {DamageOriginal:'Deal',Auras:'Grant',Curses:'Apply',HealEffects:'Heal',EnergyRecharges:'Gain'}[key];
-                content += span(verb)+' '+ amount + inlineIconHTML(icon);
+                content += span(verb)+' '+ amount + (heal && entry.HealType !== 'Normal' ? '%' : '') + inlineIconHTML(icon);
                 if (entry.SplitAcrossTeam) content += ' '+span('SplitAcrossTeam');
                 if (entry.IgnoreBlock) content += ' '+span('IgnoreBlock');
                 for (const gate of ['IgnoreBlockRequireStanza','IgnoreBlockRequireStanzaLead','IgnoreBlockTargetHpBelowPercent','IgnoreBlockRequireTargetAuraCurse']) {
@@ -846,5 +1002,5 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         }
         return text;
     }
-    return {labels,extendEnums,init,load,save,refresh,project,previewCard,describe,describeRows,describeItem,nativeAmount};
+    return {labels,extendEnums,init,load,save,refresh,project,reconcile,previewCard,describe,describeRows,describeItem,nativeAmount};
 })();

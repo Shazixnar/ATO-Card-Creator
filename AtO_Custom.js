@@ -10236,6 +10236,20 @@ $(document).ready(function () {
         $('#select_auracursesetted, #select_dttx_auracurse').val(this.value);
     });
     $('[meds-on-input="update-display"]').on('input', function () { updateDisplay() });
+    $('#menu_card_list').on('click', '[hover-card-id]', function () {
+        const id = this.getAttribute('hover-card-id').trim();
+        if (!Object.hasOwn(customCards, id)) return;
+        cardObj = customCards[id];
+        cardObject2Fields(cardObj);
+        syncEditorLayout();
+        syncEffectControls();
+        syncLockButtons();
+        $('#text_json').val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
+        localStorage.setItem('currentCardID', id);
+        $('#menu_card_list .active').removeClass('active');
+        $(this).addClass('active');
+        renderSelectedCard(cardObj);
+    });
     $('[meds-on-input="update-new-card"]').on('input', function () { getNewCardObjects(); });
     $('#check_reducehighestcost').on('change', function () {
         if (this.checked) $('#check_reducelowestcost').prop('checked', false);
@@ -11126,8 +11140,8 @@ function cardObject2Fields(card) {
             $("#select_repeat option[value='Chain']").length == 0 && $("#select_repeat").append(`<option value="Chain">Chain</option>`);
             $("#select_repeat").val("Chain");
         } else if (card.EffectRepeatTarget == "NoRepeat") {
-            $("#select_repeat").val("Jump");
             $("#select_repeat option[value='Jump']").length == 0 && $("#select_repeat").append(`<option value="Jump">Jump (+X%)</option>`);
+            $("#select_repeat").val("Jump");
         } else {
             $("#select_repeat").val("RepeatX");
         };
@@ -11182,6 +11196,9 @@ function cardObject2Fields(card) {
     if (card.TargetPosition == "Front" && $("#select_target_position option[value='Front']").length == 0) { $("#select_target_position").append(`<option value="Front">Front</option>`); };
     if (card.TargetPosition == "Middle" && $("#select_target_position option[value='Middle']").length == 0) { $("#select_target_position").append(`<option value="Middle">Middle</option>`); };
     if (card.TargetPosition == "Back" && $("#select_target_position option[value='Back']").length == 0) { $("#select_target_position").append(`<option value="Back">Back</option>`); };
+    if (card.TargetPosition === "Anywhere" && !$("#select_target_position option[value='Anywhere']").length) {
+        $("#select_target_position").prepend(new Option("Anywhere", "Anywhere"));
+    }
     $("#select_target_position").val(card.TargetPosition);
     if (card.TargetType == "Global") {
         switch (card.TargetSide) {
@@ -11410,7 +11427,7 @@ function syncDrawDiscoverFields() {
     };
 }
 
-async function updateDisplay() {
+function syncEditorLayout() {
     syncPetImmortality();
     // console.log($("#select_card_class").val());
     if ($("#select_card_upgraded").val() === "No") {
@@ -11430,6 +11447,7 @@ async function updateDisplay() {
     };
     if (["Weapon", "Armor", "Jewelry", "Accesory", "Pet"].includes($("#select_card_class").val()) || hasEnchantmentFields() || hasCorruptionItem()) {
         $(".show-group-card").addClass("visually-hidden");
+        $(".show-group-item.visually-hidden").removeClass("visually-hidden");
         // Enchantment cards can also carry card-level effects (e.g. Enchant Weapons discovers enchantments).
         if (hasEnchantmentFields()) {
             $("#accordion-item-draw-discard-discover.visually-hidden").removeClass("visually-hidden");
@@ -11447,7 +11465,6 @@ async function updateDisplay() {
             $("#check_discovery_enchantment").prop('checked', false);
         };
         syncDrawDiscoverFields();
-        $(".show-group-item.visually-hidden").removeClass("visually-hidden");
         if (localStorage.getItem("settings_advanced") == "true") {
             $("#show_advanced.visually-hidden").removeClass("visually-hidden");
             $("#accordion-appearance.b-b-6").removeClass("b-b-6");
@@ -11786,11 +11803,9 @@ async function updateDisplay() {
                 break;
         };
     }
-    var oldObj = cardObj;
+}
 
-    var oldID = cardObj.hasOwnProperty("ID") ? cardObj.ID : "";
-    // console.log("OLDID: " + oldID);
-    cardObj = generateCardObj();
+function syncEffectControls() {
     advancedEffects.refresh(cardObj);
     const statusTrigger = itemObj.Activation === 'AuraCurseSet';
     if ((cardObj.Item || cardObj.ItemEnchantment) && [1,2,3].some(slot => itemXNeedsAura(itemObj,slot))) {
@@ -11801,10 +11816,23 @@ async function updateDisplay() {
     $('#spellsword_clear_hint').prop('hidden', !clearsSpellsword);
     $('#amount_dispel_self_percent').prop('disabled', !cardObj.HealAuraCurseSelf || clearsSpellsword);
     showStatusIncreases();
-    // console.log("?");
-    // console.log(cardObj);
-    // console.log("CARDOBJITEM");
-    // console.log((cardObj.Item.length > 0 ? JSON.parse(cardObj.Item) : "BLANK"));
+}
+
+function syncLockButtons() {
+    const unlocked = medsLocks[cardObj.BaseCard] || [];
+    $("[meds-lock]").each(function () {
+        const open = unlocked.includes($(this).attr("meds-lock"));
+        $(this).toggleClass("btn-danger", open).toggleClass("btn-success", !open);
+        $(this).children("i").toggleClass("bi-unlock-fill", open).toggleClass("bi-lock-fill", !open);
+    });
+}
+
+async function updateDisplay() {
+    syncEditorLayout();
+    const oldObj = cardObj;
+    const oldID = oldObj.ID || "";
+    cardObj = generateCardObj();
+    syncEffectControls();
     var baseCard = cardObj.CardUpgraded === "No" ? cardObj : (customCards.hasOwnProperty(oldObj.BaseCard) ? customCards[oldObj.BaseCard] : cardObj);
     var baseID = baseCard.ID;
     var newA = "";
@@ -11933,19 +11961,7 @@ async function updateDisplay() {
         };
     };
 
-    $("[meds-lock]").each(function () {
-        if (medsLocks.hasOwnProperty(cardObj.BaseCard) && medsLocks[cardObj.BaseCard].includes($(this).attr("meds-lock"))) {
-            $(this).removeClass("btn-success");
-            $(this).addClass("btn-danger");
-            $(this).children("i").removeClass("bi-lock-fill");
-            $(this).children("i").addClass("bi-unlock-fill");
-        } else {
-            $(this).removeClass("btn-danger");
-            $(this).addClass("btn-success");
-            $(this).children("i").removeClass("bi-unlock-fill");
-            $(this).children("i").addClass("bi-lock-fill");
-        };
-    });
+    syncLockButtons();
 
     // delete previous customcard if ID has changed (if ID has not changed, they just get overwritten)
     if (oldID != cardObj.ID) {
@@ -11983,13 +11999,18 @@ async function updateDisplay() {
 
     $("#text_json").val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
 
-    // $("#svg_card_output").html(generateCardSVG(cardObj));
-    $("#svg_card_side").html(await generateCardSVG(cardObj));
     localStorage.setItem("customCards", JSON.stringify(customCards));
     localStorage.setItem("currentCardID", cardObj.ID);
     updateCardList();
-    boxfitCard("#svg_card_side");
+    await renderSelectedCard(cardObj);
 };
+
+async function renderSelectedCard(card) {
+    const svg = await generateCardSVG(card);
+    if (card !== cardObj) return;
+    $("#svg_card_side").html(svg);
+    boxfitCard("#svg_card_side");
+}
 
 async function generateCardSVG(card) {
     if (card == null) { return ""; }
@@ -12931,7 +12952,8 @@ function cardEffectValues(card) {
                 source = card.SpecialCardEnum === "MindSpike" ? "Nightmare Echoes played" : "";
             }
             const factor = type === "TotalCursesTarget" || type === "None" ? modifier : modifier / 100;
-            const multiplier = factor === 1 || !modifier ? "" : " × " + Number(factor.toFixed(8));
+            const deck = type === "CardsDeck" || type === "CardsDeckTarget";
+            const multiplier = factor === 1 || (!modifier && !deck) ? "" : " × " + Number(factor.toFixed(8));
             const text = source ? `${letter} = <span>${source}</span>${icon}${multiplier}` : "";
             formulas.set(signature, { letter, text });
         }
@@ -13021,11 +13043,11 @@ function inlineIconHTML(iconName) {
 
 function cardExportSnapshot(card) {
     if (!card || typeof card !== "object") return card;
-    const snapshot = Object.assign({}, card);
+    const snapshot = {...advancedEffects.reconcile(card)};
     if (card.CardClass === "Item" && card.CardType === "Pet" && hasNativePetImmortality(card.ID ?? card.Id)) {
         snapshot.PetImmortal = true;
     }
-    snapshot.KeyNotes = normalizedKeyNotes(card);
+    snapshot.KeyNotes = normalizedKeyNotes(snapshot);
     return snapshot;
 }
 
@@ -13471,7 +13493,7 @@ function generateCardObj() {
     newCard.Vanish = $("#check_vanish").is(':checked');
     newCard.GoldGainQuantity = parseIntNoNaN($("#amount_gold").val());
     newCard.ShardsGainQuantity = parseIntNoNaN($("#amount_shards").val());
-    newCard.HealSelfPerDamageDonePercent = parseFloat($("#amount_vampirism").val());
+    newCard.HealSelfPerDamageDonePercent = parseIntNoNaN($("#amount_vampirism").val());
     newCard.EffectRequired = $("#select_requires").val();
     newCard.AuraChargesSpecialValue1 = $("#check_sv1_aura").is(':checked');
     newCard.AuraChargesSpecialValue2 = $("#check_sv2_aura").is(':checked');
@@ -14264,7 +14286,7 @@ async function getNewCardObjects() {
                 $("#svg_card_new").html(newCardHTML);
                 boxfitCard("#svg_card_new");
                 if ($("#svg_card_new [hover-card-id]").length > 0) {
-                    setupHoverCards("#svg_card_new", "nothing");
+                    setupHoverCards("#svg_card_new");
                 };
             });
         } else {
@@ -14337,7 +14359,7 @@ async function getNewCardObjects() {
                 $("#svg_card_new").html(newCardHTML);
                 boxfitCard("#svg_card_new");
                 if ($("#svg_card_new [hover-card-id]").length > 0) {
-                    setupHoverCards("#svg_card_new", "nothing");
+                    setupHoverCards("#svg_card_new");
                 };
             });
         } else {
@@ -14410,7 +14432,7 @@ function updateCardList() {
         if (list.every(function (c) { return cardsAdded.indexOf(c.ID) >= 0; })) return;
         $("#menu_card_list").append(getMenuCardHTML(list[0], list));
     });
-    setupHoverCards("#menu_card_list", "go");
+    setupHoverCards("#menu_card_list");
     updateCardListDisplay();
 };
 
@@ -14460,9 +14482,9 @@ function getComputedProp(el, prop) {
     return window.getComputedStyle(el, null).getPropertyValue(prop);
 };
 
-async function setupHoverCards(where, clickAction) {
-    for (var a = 0; a < $(where + " [hover-card-id]").length; a++) {
-        const el = $(where + " [hover-card-id]")[a];
+async function setupHoverCards(where) {
+    for (const el of $(where + " [hover-card-id]")) {
+        if (!el.isConnected) return;
         var hoverCardID = $(el).attr("hover-card-id");
         if (typeof hoverCardID !== 'undefined' && hoverCardID !== false) {
             const cardID = (hoverCardID === " " ? "" : hoverCardID);
@@ -14477,26 +14499,7 @@ async function setupHoverCards(where, clickAction) {
                 console.log("Card not found for setupHoverCards: " + cardID);
                 return;
             };
-            if (clickAction == "go") {
-                $(el).on('click', function () {
-                    var targetID = $(this).attr("hover-card-id") === " " ? "" : $(this).attr("hover-card-id");
-                    if (!customCards.hasOwnProperty(targetID)) return;
-                    // 切换到目标变体（A/B/Rare 是独立 ID）。不走 updateDisplay()：
-                    // 它会用表单内容重建 cardObj，可能把刚选中的变体还原成基础卡。
-                    // 这里直接填充表单、刷新预览和列表。
-                    cardObj = customCards[targetID];
-                    cardObject2Fields(cardObj);
-                    $("#text_json").val(JSON.stringify(cardExportSnapshot(cardObj), null, 4));
-                    localStorage.setItem("currentCardID", targetID);
-                    localStorage.setItem("customCards", JSON.stringify(customCards));
-                    generateCardSVG(cardObj).then(function (svg) {
-                        $("#svg_card_side").html(svg);
-                        boxfitCard("#svg_card_side");
-                    });
-                    updateCardList();
-                    // #TODO: clicking on vanilla card goes to it?
-                });
-            };
+            if (!el.isConnected) return;
             $(el).popover({
                 html: true,
                 content: function () {
@@ -14790,7 +14793,7 @@ function cardCaseClean(card) {
         if (Number(summonObj.SummonUnitNum) > 0) newCard.SummonUnitNum = Number(summonObj.SummonUnitNum);
     };
     if (!flat && card) advancedEffects.project(newCard, card);
-    return newCard;
+    return advancedEffects.reconcile(newCard);
 };
 
 async function addVanillaCard(cardID) {
@@ -14924,7 +14927,12 @@ async function startUp() {
         };
     };
 
-    if (localStorage.getItem("customCards") !== null) { customCards = JSON.parse(localStorage.getItem("customCards")); };
+    if (localStorage.getItem("customCards") !== null) {
+        customCards = JSON.parse(localStorage.getItem("customCards"));
+        for (const [id,card] of Object.entries(customCards)) {
+            if (card) customCards[id] = advancedEffects.reconcile(card);
+        }
+    }
     if (Object.keys(customCards).length < 1) { customCards[""] = defaultCard; };
 
     if (localStorage.getItem("currentCardID") !== null && customCards.hasOwnProperty(localStorage.getItem("currentCardID"))) {
