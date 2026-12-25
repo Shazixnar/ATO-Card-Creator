@@ -597,6 +597,9 @@
     Object.keys(window.ATO_ENUM_DE).forEach(function (k) { DE[k] = window.ATO_ENUM_DE[k]; });
   }
   const extraLabels = {
+    'Immortal (cannot be killed)': ['永恒（不会被杀死）', 'Unsterblich (kann nicht getötet werden)'],
+    'Innate to this pet': ['该宠物天生具备此效果', 'Angeborene Eigenschaft dieses Begleiters'],
+    'Requires Obeliskial Content with PetImmortal support': ['需要支持 PetImmortal 的 Obeliskial Content', 'Benötigt Obeliskial Content mit PetImmortal-Unterstützung'],
     'Specific aura or curse': ['指定光环或诅咒', 'Einzelne Aura oder einzelner Fluch'],
     'Reduce on self': ['减少自身状态', 'Bei dir verringern'],
     'Spellsword is always cleared after damage.': ['法术之剑在伤害结算后全部清除，不能按比例减少。', 'Zauberschwert wird nach dem Schaden vollständig entfernt.'],

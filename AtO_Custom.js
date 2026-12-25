@@ -10797,6 +10797,21 @@ function showStatusIncreases() {
     }
 }
 
+function hasNativePetImmortality(id) {
+    return ["harleyrare", "templelurkerpetrare", "mentalscavengerspetrare"].includes(String(id).trim().toLowerCase());
+}
+
+function syncPetImmortality() {
+    const isPet = $("#select_card_class").val() === "Pet";
+    const native = isPet && hasNativePetImmortality($("#text_id").val());
+    const control = $("#check_pet_immortal");
+    if (native || !isPet) control.prop("checked", native);
+    control.prop("disabled", native);
+    $("#col_pet_immortal").prop("hidden", !isPet);
+    $("#pet_immortal_native").prop("hidden", !native);
+    $("#pet_immortal_mod").prop("hidden", native || !control.is(":checked"));
+}
+
 function cardObject2Fields(card) {
     var t = "";
     // empty fields
@@ -10838,6 +10853,8 @@ function cardObject2Fields(card) {
     }
     $("#select_card_rarity").val(card.CardRarity);
     $("#text_id").val(card.ID);
+    $("#check_pet_immortal").prop("checked", card.PetImmortal === true);
+    syncPetImmortality();
     // item
     $("#check_curseditem").prop("checked", itemObj.CursedItem);
     $("#check_passsingleandcharacterrolls").prop("checked", itemObj.PassSingleAndCharacterRolls);
@@ -11394,6 +11411,7 @@ function syncDrawDiscoverFields() {
 }
 
 async function updateDisplay() {
+    syncPetImmortality();
     // console.log($("#select_card_class").val());
     if ($("#select_card_upgraded").val() === "No") {
         $("#col_upgrades_to_a.visually-hidden").removeClass("visually-hidden");
@@ -12268,8 +12286,9 @@ async function generateCardSVG(card) {
                 desc += `<p>` + inlineIconHTML(cardItem.AuraCurseCustomAC) + `&nbsp;charged on monsters explode at &nbsp;<span style="color: var(--meds-color-system);">` + cardItem.AuraCurseCustomModValue1 + `</span></p>`;
             };
         };
-        // special for Harley
-        if (cardItem.id === "harleyrare") { desc += `<p>Immortal</p>`; };
+        if (card.CardType === "Pet" && (card.PetImmortal === true || hasNativePetImmortality(card.ID))) {
+            desc += "<p>Immortal</p>";
+        }
         // transform damage
         if (cardItem.ModifiedDamageType !== "None") {
             desc += `<p>Transform damage to&nbsp;` + inlineIconHTML(cardItem.ModifiedDamageType) + `</p>`;
@@ -13003,6 +13022,9 @@ function inlineIconHTML(iconName) {
 function cardExportSnapshot(card) {
     if (!card || typeof card !== "object") return card;
     const snapshot = Object.assign({}, card);
+    if (card.CardClass === "Item" && card.CardType === "Pet" && hasNativePetImmortality(card.ID ?? card.Id)) {
+        snapshot.PetImmortal = true;
+    }
     snapshot.KeyNotes = normalizedKeyNotes(card);
     return snapshot;
 }
@@ -13252,6 +13274,7 @@ function generateCardObj() {
         // console.log("we have seen cardclass item");
         newCard.CardClass = "Item";
         newCard.CardType = $("#select_card_class").val();
+        if (newCard.CardType === "Pet" && $("#check_pet_immortal").is(":checked")) newCard.PetImmortal = true;
         newCard.CardTypeAux = [];
     } else {
         newCard.CardClass = $("#select_card_class").val();
