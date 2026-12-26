@@ -13123,7 +13123,7 @@ async function refreshTemplateMetadata(cards) {
 
 function cardExportSnapshot(card) {
     if (!card || typeof card !== "object") return card;
-    const snapshot = {...advancedEffects.reconcile(card)};
+    const snapshot = advancedEffects.exportSnapshot(card);
     if (card.CardClass === "Item" && card.CardType === "Pet" && hasNativePetImmortality(card.ID ?? card.Id)) {
         snapshot.PetImmortal = true;
     }
@@ -14720,7 +14720,7 @@ function cardCaseClean(card) {
         if (summonObj.SummonUnit) newCard.SummonUnit = String(summonObj.SummonUnit);
         if (Number(summonObj.SummonUnitNum) > 0) newCard.SummonUnitNum = Number(summonObj.SummonUnitNum);
     };
-    if (!flat && card) advancedEffects.project(newCard, card);
+    if (card) advancedEffects.project(newCard, card, flat);
     return advancedEffects.reconcile(newCard);
 };
 

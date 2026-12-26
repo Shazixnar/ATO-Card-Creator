@@ -464,7 +464,19 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         return entries.length > 3 || entries.some(row=>!['Self','Target'].includes(row.Target) || row.ApplyMode && row.ApplyMode !== 'Add') ||
             entries.some(row=>row.Target === 'Self') && entries.some(row=>row.Target === 'Target');
     }
-    function project(card, raw) {
+    function project(card, raw, flat = false) {
+        if (flat) {
+            // Imported copies of the basic recharge should follow basic edits, including clearing the amount.
+            const entries = raw.NativeEffects?.EnergyRecharges;
+            if (!Array.isArray(entries) || entries.length !== 1 || !entries[0]) return;
+            const recharge = normalized(rows.EnergyRecharges,entries[0]);
+            const [basic] = basicRows('EnergyRecharges',card);
+            if (JSON.stringify(recharge) !== JSON.stringify(basic)) return;
+            card.NativeEffects = {...raw.NativeEffects};
+            delete card.NativeEffects.EnergyRecharges;
+            if (!Object.keys(card.NativeEffects).length) delete card.NativeEffects;
+            return;
+        }
         const source = {DamageOriginal:raw.DamageOriginal, Auras:raw.Auras?.Auras, Curses:raw.Curses, HealEffects:raw.Heal?.HealEffects,
             EnergyRecharges:raw.EnergyRecharges || raw.Energy?.EnergyRecharges};
         const native = {};
@@ -582,6 +594,19 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
             }
         }
         return result;
+    }
+    function exportSnapshot(card) {
+        const snapshot = {...reconcile(card)};
+        // The game reads HasValue even for flat amounts. Older Content importers leave that formula null.
+        const entries = snapshot.NativeEffects?.EnergyRecharges ?? basicRows('EnergyRecharges',snapshot);
+        if (Array.isArray(entries) && entries.length) {
+            const recharges = entries.filter(row=>row!=null).map(row=>{
+                if (row.EnergyRechargeSpecialValue != null) return row;
+                return {...row,EnergyRechargeSpecialValue:normalized(special,{})};
+            });
+            snapshot.NativeEffects = {...snapshot.NativeEffects,EnergyRecharges:recharges};
+        }
+        return snapshot;
     }
     const state = {};
     let previousCard;
@@ -996,5 +1021,5 @@ No formula uses the basic value.|公式留空时沿用基础栏。|Leere Formeln
         }
         return text;
     }
-    return {labels,extendEnums,init,load,save,refresh,project,reconcile,previewCard,describe,describeRows,describeItem,nativeAmount};
+    return {labels,extendEnums,init,load,save,refresh,project,reconcile,exportSnapshot,previewCard,describe,describeRows,describeItem,nativeAmount};
 })();
